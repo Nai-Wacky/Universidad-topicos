@@ -77,19 +77,19 @@ TARIFA_MIN_CARGADOR = 2.5
 PESO_TIEMPO = {"programada": 1.5, "express": 4.0, "mismo_dia": 8.0}
 
 TIPOS_INMUEBLE = (
-    ("estudio", 0.18),
-    ("departamento", 0.34),
-    ("casa_chica", 0.22),
-    ("casa_grande", 0.16),
-    ("oficina", 0.10),
+    ("estudio", 0.32),
+    ("departamento", 0.18),
+    ("casa_chica", 0.14),
+    ("casa_grande", 0.22),
+    ("oficina", 0.14),
 )
 
 VOLUMEN_POR_INMUEBLE = {
-    "estudio": (1.5, 8.0),
-    "departamento": (6.0, 22.0),
-    "casa_chica": (12.0, 28.0),
-    "casa_grande": (24.0, 60.0),
-    "oficina": (15.0, 58.0),
+    "estudio": (1.0, 6.5),
+    "departamento": (6.0, 18.0),
+    "casa_chica": (16.0, 34.0),
+    "casa_grande": (26.0, 60.0),
+    "oficina": (20.0, 58.0),
 }
 
 ZONAS = (("centro", 0.25), ("residencial", 0.40), ("periferia", 0.23), ("foranea", 0.12))
