@@ -11,4 +11,5 @@ urlpatterns = [
     path("mudanzas/recomendar/", views.recomendar_mudanza, name="recomendar-mudanza"),
     path("mudanzas/", views.lista_solicitudes, name="lista-solicitudes"),
     path("mudanzas/<str:folio>/", views.detalle_solicitud, name="detalle-solicitud"),
+    path("asistente/", views.asistente, name="asistente"),
 ]

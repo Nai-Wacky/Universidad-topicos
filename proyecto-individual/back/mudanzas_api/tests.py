@@ -3,7 +3,7 @@ import json
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import SolicitudMudanza
+from .models import Servicio, SolicitudMudanza
 
 
 ENTRADA_VALIDADA = {
@@ -113,3 +113,71 @@ class RecomendadorApiTests(TestCase):
         self.assertEqual(response.json()["recomendacion"]["servicio"], "camion_3_5t_3p")
         self.assertEqual(response.json()["recomendacion"]["confianza"], 0.0)
         self.assertTrue(response.json()["recomendacion"]["corregido"])
+
+
+class AsistenteApiTests(TestCase):
+    def post_mensaje(self, mensaje):
+        return self.client.post(
+            reverse("mudanzas_api:asistente"),
+            data=json.dumps({"mensaje": mensaje}),
+            content_type="application/json",
+        )
+
+    def test_saludo_devuelve_intencion_y_respuesta(self):
+        response = self.post_mensaje("Hola, necesito ayuda")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "saludo")
+        self.assertIn("respuesta", response.json())
+
+    def test_rastreo_consulta_la_solicitud_por_folio(self):
+        servicio = Servicio.objects.get(clave="van_2p")
+        recomendacion = {
+            "servicio": servicio.clave,
+            "confianza": 0.82,
+            "corregido": False,
+            "ranking": [{"servicio": servicio.clave, "confianza": 0.82}],
+        }
+        solicitud = SolicitudMudanza.objects.create(
+            servicio=servicio,
+            entrada=ENTRADA_VALIDADA,
+            recomendacion=recomendacion,
+        )
+
+        response = self.post_mensaje(f"¿Dónde está mi mudanza {solicitud.folio}?")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "rastreo_folio")
+        self.assertEqual(response.json()["folio"], solicitud.folio)
+        self.assertEqual(response.json()["mudanza"]["servicio"]["clave"], servicio.clave)
+        self.assertIn("ubicación en vivo", response.json()["respuesta"])
+
+    def test_pregunta_por_servicios_usa_el_catalogo(self):
+        response = self.post_mensaje("¿Qué vehículos manejan para mudanzas?")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "pregunta_servicio")
+        self.assertEqual(len(response.json()["servicios"]), 5)
+
+    def test_cotizacion_guia_hacia_el_recomendador_sin_inventar_precio(self):
+        response = self.post_mensaje("Quiero cotizar una mudanza")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "cotizar_mudanza")
+        self.assertEqual(response.json()["accion"], "usar_recomendador")
+        self.assertIn("no calcula precios", response.json()["respuesta"])
+
+    def test_mensaje_fuera_de_dominio_se_clasifica_como_no_se(self):
+        response = self.post_mensaje("Receta de tacos")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "no_se")
+
+    def test_mensaje_no_textual_devuelve_error_de_validacion(self):
+        response = self.client.post(
+            reverse("mudanzas_api:asistente"),
+            data=json.dumps({"mensaje": 42}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)

@@ -1,0 +1,166 @@
+texto,intencion
+hola,saludo
+hola buenas tardes,saludo
+buenos dias,saludo
+buenas noches,saludo
+hey,saludo
+que tal,saludo
+hola como estas,saludo
+saludos,saludo
+buen dia,saludo
+hola necesito ayuda,saludo
+holaa,saludo
+que onda,saludo
+buenas,saludo
+disculpa,saludo
+oye una pregunta,saludo
+hola estan disponibles,saludo
+buenas tardes quisiera informacion,saludo
+alguien me puede ayudar,saludo
+hola me atiendes por favor,saludo
+que tal buen dia,saludo
+hola equipo,saludo
+buenos dias necesito orientacion,saludo
+hey hola,saludo
+hola quiero hacer una consulta,saludo
+buenas noches disculpa la molestia,saludo
+hola soy cliente nuevo,saludo
+me puedes ayudar por favor,saludo
+tengo una duda,saludo
+quisiera hablar con el asistente,saludo
+hola vengo a preguntar algo,saludo
+donde esta mi mudanza D2757CBE,rastreo_folio
+rastrear folio A1B2C3D4,rastreo_folio
+como va el servicio F00D1234,rastreo_folio
+quiero ver mi mudanza,rastreo_folio
+donde viene el camion de mi mudanza,rastreo_folio
+a que hora llega la cuadrilla,rastreo_folio
+estatus del folio B98C12A0,rastreo_folio
+ya salio la unidad para mi domicilio,rastreo_folio
+como checo mi reservacion,rastreo_folio
+quiero rastrear mi mudanza 9988AABB,rastreo_folio
+no me aparece el avance de mi folio C4D5E6F7,rastreo_folio
+cuanto falta para que lleguen los cargadores,rastreo_folio
+en que parte viene el transporte,rastreo_folio
+verificar estado de mudanza 1234ABCD,rastreo_folio
+ya van en camino con mis cosas,rastreo_folio
+me pasas el estatus de mi servicio,rastreo_folio
+donde puedo ver el recorrido de mi mudanza,rastreo_folio
+mi folio es E7F8091A como va,rastreo_folio
+ya descargaron en el destino,rastreo_folio
+quiero saber si ya llego el camion,rastreo_folio
+revisar orden de mudanza 55AA66BB,rastreo_folio
+se retraso la cuadrilla del folio 77CC88DD,rastreo_folio
+a que hora llegan a cargar,rastreo_folio
+tengo el codigo 33EE44FF donde esta mi unidad,rastreo_folio
+el chofer ya esta cerca,rastreo_folio
+quiero consultar el estado de mi flete,rastreo_folio
+como se si ya salieron de origen,rastreo_folio
+consultar folio 112233AA,rastreo_folio
+ya termino la mudanza de mi folio 4455BBCC,rastreo_folio
+me das informacion de mi reserva actual,rastreo_folio
+por que me toco camion de 3.5 toneladas,pregunta_servicio
+por que me recomendaron torton,pregunta_servicio
+que vehiculos manejan para mudanzas,pregunta_servicio
+la pickup sirve si esta lloviendo,pregunta_servicio
+cuantas personas van en la cuadrilla,pregunta_servicio
+por que necesito 4 cargadores,pregunta_servicio
+que diferencia hay entre van y camion de 3.5,pregunta_servicio
+cabe un refrigerador en la van,pregunta_servicio
+el camion de 5 toneladas entra en calle angosta,pregunta_servicio
+pueden subir muebles por escaleras sin elevador,pregunta_servicio
+conviene pickup o van para un estudio,pregunta_servicio
+cuando recomiendan el torton de 6 personas,pregunta_servicio
+que incluye la cuadrilla de 3 personas,pregunta_servicio
+la pickup protege cosas fragiles,pregunta_servicio
+que capacidad tiene la van de carga,pregunta_servicio
+cuanto peso soporta el camion de 3.5 toneladas,pregunta_servicio
+si hay lluvia cambian la pickup por van,pregunta_servicio
+por que me asignaron solo 2 cargadores,pregunta_servicio
+el torton puede entrar a privada restringida,pregunta_servicio
+como deciden que camion necesito,pregunta_servicio
+cuantos metros cubicos caben en una pickup,pregunta_servicio
+la cuadrilla ayuda a desarmar camas,pregunta_servicio
+que pasa si tengo un piano o caja fuerte,pregunta_servicio
+porque me salio van en vez de pickup,pregunta_servicio
+hacen maniobras en cuarto piso sin elevador,pregunta_servicio
+cual es el limite de distancia para la van,pregunta_servicio
+la cuadrilla de 6 personas es mas rapida,pregunta_servicio
+que vehiculo es mejor para cosas delicadas,pregunta_servicio
+pueden estacionarse lejos de la puerta,pregunta_servicio
+si tengo muchos objetos pesados que cuadrilla mandan,pregunta_servicio
+el camion chico cabe en el centro,pregunta_servicio
+llevan cobijas y cinchos para proteger muebles,pregunta_servicio
+la pickup hace mudanzas foraneas,pregunta_servicio
+que vehiculo recomiendan para una oficina,pregunta_servicio
+por que importa si hay elevador o no,pregunta_servicio
+cuanto cuesta una mudanza de departamento,cotizar_mudanza
+quiero cotizar una mudanza,cotizar_mudanza
+necesito un flete para este sabado,cotizar_mudanza
+que precio tiene cambiar una casa de 3 recamaras,cotizar_mudanza
+hacen mudanzas foraneas a otra ciudad,cotizar_mudanza
+cuanto cobran por kilometro,cotizar_mudanza
+tienen disponibilidad para manana en la manana,cotizar_mudanza
+necesito mover un estudio pequeno,cotizar_mudanza
+cuanto sale una mudanza con embalaje incluido,cotizar_mudanza
+quiero agendar una mudanza urgente para hoy,cotizar_mudanza
+que necesito para contratar el servicio,cotizar_mudanza
+manejan servicio express el mismo dia,cotizar_mudanza
+cuanto me cobran por llevar solo una sala y refrigerador,cotizar_mudanza
+donde calculo el presupuesto de mi mudanza,cotizar_mudanza
+me pueden cotizar el traslado de una oficina,cotizar_mudanza
+cual es el costo base de la van con dos personas,cotizar_mudanza
+aceptan mudanzas en domingo o dias festivos,cotizar_mudanza
+cuanto cuesta agregar servicio de empaque y cajas,cotizar_mudanza
+necesito cambiarme de casa este fin de semana,cotizar_mudanza
+hacen envios de muebles dentro de la ciudad,cotizar_mudanza
+como reservo una fecha para mi mudanza,cotizar_mudanza
+cuanto cobran extra por cada piso sin elevador,cotizar_mudanza
+busco un servicio economico para pocas cajas,cotizar_mudanza
+puedo pedir mudanza para pasado manana,cotizar_mudanza
+que datos necesitan para darme precio,cotizar_mudanza
+tienen paquetes completos con cajas y cinta,cotizar_mudanza
+quiero programar una mudanza residencial,cotizar_mudanza
+cuanto sale mover 20 metros cubicos,cotizar_mudanza
+necesito presupuesto para mudanza local,cotizar_mudanza
+cual es el horario mas temprano para iniciar,cotizar_mudanza
+como se paga el servicio de mudanza,cotizar_mudanza
+facturan el servicio para empresas,cotizar_mudanza
+tienen seguro para muebles en el traslado,cotizar_mudanza
+puedo cambiar la fecha de mi mudanza,cotizar_mudanza
+necesito contratar camion grande y cuadrilla,cotizar_mudanza
+cual es el clima en marte,no_se
+receta de pastel de chocolate,no_se
+quien gano el partido de ayer,no_se
+cuanto es la raiz cuadrada de 144,no_se
+traduce esta frase al ingles,no_se
+como se prepara el cafe de olla,no_se
+cual es la capital de francia,no_se
+recomendaciones de peliculas de terror,no_se
+a cuanto esta el dolar hoy,no_se
+como arreglar una llanta ponchada,no_se
+escribeme un poema de amor,no_se
+quien descubrio america,no_se
+cual es el mejor telefono del ano,no_se
+dame una rutina de ejercicios en casa,no_se
+como instalar python en windows,no_se
+que hora es en tokio ahorita,no_se
+cuantos huesos tiene el cuerpo humano,no_se
+canciones populares de rock,no_se
+como quitar una mancha de vino,no_se
+cual es el significado de la vida,no_se
+cuantos planetas hay en el sistema solar,no_se
+explicame la teoria de la relatividad,no_se
+como hacer arroz rojo paso a paso,no_se
+quien pinto la mona lisa,no_se
+dime un chiste corto,no_se
+cuales son los sintomas de gripa,no_se
+como se dice gracias en japones,no_se
+donde puedo comprar boletos de cine,no_se
+que significa soñar con agua,no_se
+dame consejos para cuidar un perro,no_se
+cual es el rio mas largo del mundo,no_se
+como se calcula el area de un triangulo,no_se
+recomiendame un libro de ciencia ficcion,no_se
+por que el cielo es azul,no_se
+como hacer una pagina web en html,no_se

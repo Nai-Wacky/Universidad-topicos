@@ -4,6 +4,7 @@ import logging
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
+from .asistente import AsistenteNoDisponibleError, responder as responder_asistente
 from .models import Servicio, SolicitudMudanza
 from .recommender import ModeloNoDisponibleError, recomendar, validar_entrada
 
@@ -89,6 +90,56 @@ def lista_solicitudes(request):
         return JsonResponse({"error": "Metodo no permitido."}, status=405)
     solicitudes = SolicitudMudanza.objects.select_related("servicio").all()
     return JsonResponse({"mudanzas": [_solicitud_json(solicitud) for solicitud in solicitudes]})
+
+
+@csrf_exempt
+def asistente(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "Metodo no permitido."}, status=405)
+    try:
+        cuerpo = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "El cuerpo debe contener JSON valido."}, status=400)
+    if not isinstance(cuerpo, dict):
+        return JsonResponse({"error": "El cuerpo JSON debe ser un objeto."}, status=400)
+
+    texto = cuerpo.get("mensaje")
+    if texto is None:
+        texto = cuerpo.get("texto", "")
+    if not isinstance(texto, str):
+        return JsonResponse({"error": "El mensaje debe ser texto."}, status=400)
+
+    def buscar_mudanza(folio):
+        solicitud = (
+            SolicitudMudanza.objects.select_related("servicio")
+            .filter(folio=folio)
+            .first()
+        )
+        if solicitud is None:
+            return None
+        return {
+            "folio": solicitud.folio,
+            "creada_en": solicitud.creada_en.isoformat(),
+            "servicio": _servicio_json(solicitud.servicio),
+            "recomendacion": solicitud.recomendacion,
+        }
+
+    def listar_servicios():
+        return [
+            _servicio_json(servicio)
+            for servicio in Servicio.objects.filter(activo=True)
+        ]
+
+    try:
+        respuesta = responder_asistente(
+            texto,
+            buscar_mudanza=buscar_mudanza,
+            listar_servicios=listar_servicios,
+        )
+    except AsistenteNoDisponibleError as error:
+        logger.error("%s", error)
+        return JsonResponse({"error": "El asistente no esta disponible."}, status=503)
+    return JsonResponse(respuesta, json_dumps_params={"ensure_ascii": False})
 
 
 def detalle_solicitud(request, folio):

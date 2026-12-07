@@ -26,6 +26,15 @@ La API queda disponible en `http://127.0.0.1:8000/api/`.
 - `POST /api/mudanzas/recomendar/`: valida la entrada, ejecuta el modelo y las
   reglas, registra el resultado y devuelve el folio.
 - `GET /api/mudanzas/<folio>/`: consulta la solicitud registrada.
+- `POST /api/asistente/`: clasifica el mensaje, responde con datos del catálogo
+  o consulta una mudanza por su folio.
+
+El asistente carga `back/artifacts/modelo_asistente.joblib` una vez por proceso.
+Recibe `{"mensaje":"..."}` (tambien acepta `{"texto":"..."}`) y devuelve al
+menos `intencion` y `respuesta`. Sus intenciones manejadas son saludo,
+rastreo de folio, pregunta sobre servicios, solicitud de cotizacion y fuera de
+dominio. El rastreo confirma solicitudes y recomendaciones guardadas; no hay
+ubicacion en vivo ni calculo de precios en este backend.
 
 El `POST` recibe un objeto JSON con estas 18 claves:
 
