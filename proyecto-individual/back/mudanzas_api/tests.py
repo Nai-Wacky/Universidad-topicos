@@ -1,0 +1,115 @@
+import json
+
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import SolicitudMudanza
+
+
+ENTRADA_VALIDADA = {
+    "volumen_m3": 3.2,
+    "peso_total_kg": 420.0,
+    "num_objetos_pesados": 0,
+    "distancia_km": 6.5,
+    "piso_origen": 0,
+    "piso_destino": 1,
+    "elevador_origen": 0,
+    "elevador_destino": 0,
+    "distancia_acarreo_m": 15,
+    "fragil_alto": 0,
+    "requiere_embalaje": 0,
+    "hora_inicio": 10,
+    "tipo_inmueble": "estudio",
+    "acceso_calle": "angosta",
+    "zona": "centro",
+    "clima": "despejado",
+    "urgencia": "programada",
+    "trafico": "medio",
+}
+
+
+class CatalogoApiTests(TestCase):
+    def test_lista_servicios_devuelve_las_clases_del_modelo(self):
+        response = self.client.get(reverse("mudanzas_api:lista-servicios"))
+
+        self.assertEqual(response.status_code, 200)
+        claves = {servicio["clave"] for servicio in response.json()["servicios"]}
+        self.assertEqual(
+            claves,
+            {"pickup_2p", "van_2p", "camion_3_5t_3p", "camion_5t_4p", "torton_6p"},
+        )
+
+    def test_servicio_inexistente_devuelve_404(self):
+        response = self.client.get(
+            reverse("mudanzas_api:detalle-servicio", kwargs={"clave": "desconocido"})
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+
+class RecomendadorApiTests(TestCase):
+    def test_post_recomienda_registra_y_permite_consultar_por_folio(self):
+        response = self.client.post(
+            reverse("mudanzas_api:recomendar-mudanza"),
+            data=json.dumps(ENTRADA_VALIDADA),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertRegex(body["folio"], r"^MUD-[0-9A-F]{32}$")
+        self.assertIn("confianza", body["recomendacion"])
+        self.assertIn("corregido", body["recomendacion"])
+        self.assertIn("ranking", body["recomendacion"])
+        self.assertEqual(body["entrada"], ENTRADA_VALIDADA)
+        self.assertEqual(SolicitudMudanza.objects.count(), 1)
+
+        listado = self.client.get(reverse("mudanzas_api:lista-solicitudes"))
+        self.assertEqual(listado.status_code, 200)
+        self.assertEqual(len(listado.json()["mudanzas"]), 1)
+        self.assertEqual(listado.json()["mudanzas"][0]["folio"], body["folio"])
+
+        consulta = self.client.get(
+            reverse(
+                "mudanzas_api:detalle-solicitud",
+                kwargs={"folio": body["folio"].lower()},
+            )
+        )
+        self.assertEqual(consulta.status_code, 200)
+        self.assertEqual(consulta.json()["folio"], body["folio"])
+
+    def test_lista_solicitudes_vacia_devuelve_lista_vacia(self):
+        response = self.client.get(reverse("mudanzas_api:lista-solicitudes"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"mudanzas": []})
+
+    def test_entrada_invalida_no_se_registra(self):
+        entrada = {**ENTRADA_VALIDADA, "clima": "tormenta"}
+        response = self.client.post(
+            reverse("mudanzas_api:recomendar-mudanza"),
+            data=json.dumps(entrada),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("clima", response.json()["detalles"])
+        self.assertEqual(SolicitudMudanza.objects.count(), 0)
+
+    def test_se_conserva_fallback_actual_si_todos_los_servicios_son_imposibles(self):
+        entrada = {
+            **ENTRADA_VALIDADA,
+            "volumen_m3": 1000,
+            "peso_total_kg": 100000,
+            "distancia_km": 1000,
+        }
+        response = self.client.post(
+            reverse("mudanzas_api:recomendar-mudanza"),
+            data=json.dumps(entrada),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["recomendacion"]["servicio"], "camion_3_5t_3p")
+        self.assertEqual(response.json()["recomendacion"]["confianza"], 0.0)
+        self.assertTrue(response.json()["recomendacion"]["corregido"])
