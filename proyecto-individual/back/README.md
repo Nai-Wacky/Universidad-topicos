@@ -24,7 +24,8 @@ La API queda disponible en `http://127.0.0.1:8000/api/`.
 - `GET /api/mudanzas/`: lista las solicitudes registradas, de la mas reciente a
   la mas antigua.
 - `POST /api/mudanzas/recomendar/`: valida la entrada, ejecuta el modelo y las
-  reglas, registra el resultado y devuelve el folio.
+  reglas, registra el resultado y devuelve un folio `MUD-` seguido de seis
+  digitos.
 - `GET /api/mudanzas/<folio>/`: consulta la solicitud registrada.
 - `POST /api/asistente/`: clasifica el mensaje, responde con datos del catálogo
   o consulta una mudanza por su folio.

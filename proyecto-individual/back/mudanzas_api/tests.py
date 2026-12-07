@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
@@ -57,7 +58,7 @@ class RecomendadorApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         body = response.json()
-        self.assertRegex(body["folio"], r"^MUD-[0-9A-F]{32}$")
+        self.assertRegex(body["folio"], r"^MUD-[0-9]{6}$")
         self.assertIn("confianza", body["recomendacion"])
         self.assertIn("corregido", body["recomendacion"])
         self.assertIn("ranking", body["recomendacion"])
@@ -181,3 +182,43 @@ class AsistenteApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_asistente_reconoce_folio_de_seis_digitos(self):
+        servicio = Servicio.objects.get(clave="van_2p")
+        solicitud = SolicitudMudanza.objects.create(
+            folio="MUD-004271",
+            servicio=servicio,
+            entrada=ENTRADA_VALIDADA,
+            recomendacion={
+                "servicio": servicio.clave,
+                "confianza": 0.82,
+                "corregido": False,
+                "ranking": [{"servicio": servicio.clave, "confianza": 0.82}],
+            },
+        )
+
+        response = self.post_mensaje(f"¿Dónde está mi mudanza {solicitud.folio}?")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["intencion"], "rastreo_folio")
+        self.assertEqual(response.json()["folio"], "MUD-004271")
+
+
+class FolioTests(TestCase):
+    def test_generar_folio_reintenta_si_ya_existe(self):
+        servicio = Servicio.objects.get(clave="van_2p")
+        SolicitudMudanza.objects.create(
+            folio="MUD-000123",
+            servicio=servicio,
+            entrada=ENTRADA_VALIDADA,
+            recomendacion={},
+        )
+
+        with patch("mudanzas_api.models.secrets.randbelow", side_effect=[123, 456]):
+            nueva_solicitud = SolicitudMudanza.objects.create(
+                servicio=servicio,
+                entrada=ENTRADA_VALIDADA,
+                recomendacion={},
+            )
+
+        self.assertEqual(nueva_solicitud.folio, "MUD-000456")

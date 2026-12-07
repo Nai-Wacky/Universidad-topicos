@@ -1,4 +1,4 @@
-import uuid
+import secrets
 
 from django.db import models
 
@@ -22,7 +22,11 @@ class Servicio(models.Model):
 
 
 def generar_folio():
-    return f"MUD-{uuid.uuid4().hex.upper()}"
+    for _ in range(100):
+        folio = f"MUD-{secrets.randbelow(1_000_000):06d}"
+        if not SolicitudMudanza.objects.filter(folio=folio).exists():
+            return folio
+    raise RuntimeError("No se pudo generar un folio unico despues de varios intentos.")
 
 
 class SolicitudMudanza(models.Model):

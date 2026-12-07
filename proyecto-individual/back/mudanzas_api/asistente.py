@@ -6,7 +6,7 @@ import joblib
 from django.conf import settings
 
 
-FOLIO_PATTERN = re.compile(r"\b(MUD-[0-9A-F]{32})\b", re.IGNORECASE)
+FOLIO_PATTERN = re.compile(r"\b(MUD-(?:[0-9]{6}|[0-9A-F]{32}))\b", re.IGNORECASE)
 INTENCIONES_ESPERADAS = {
     "cotizar_mudanza",
     "no_se",
