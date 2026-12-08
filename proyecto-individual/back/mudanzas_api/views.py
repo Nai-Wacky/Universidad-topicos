@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -7,9 +8,23 @@ from django.views.decorators.csrf import csrf_exempt
 from .asistente import AsistenteNoDisponibleError, responder as responder_asistente
 from .models import Servicio, SolicitudMudanza
 from .recommender import ModeloNoDisponibleError, recomendar, validar_entrada
+from .routing import (
+    RoutingConfigurationError,
+    RoutingServiceError,
+    calcular_ruta,
+    validar_coordenada,
+)
 
 
 logger = logging.getLogger(__name__)
+_CAMPOS_PAQUETE = {
+    "nombre",
+    "peso_kg",
+    "largo_cm",
+    "alto_cm",
+    "ancho_cm",
+    "volumen_m3",
+}
 
 
 def _servicio_json(servicio):
@@ -33,6 +48,34 @@ def _solicitud_json(solicitud):
         "recomendacion": solicitud.recomendacion,
         "servicio": _servicio_json(solicitud.servicio),
     }
+
+
+def _validar_paquetes(paquetes):
+    if not isinstance(paquetes, list) or not paquetes or len(paquetes) > 100:
+        raise ValueError({"paquetes": "Debe ser una lista de 1 a 100 paquetes."})
+
+    for indice, paquete in enumerate(paquetes):
+        if not isinstance(paquete, dict) or set(paquete) != _CAMPOS_PAQUETE:
+            raise ValueError({"paquetes": f"El paquete {indice + 1} tiene campos invalidos."})
+        if not isinstance(paquete["nombre"], str) or not paquete["nombre"].strip():
+            raise ValueError({"paquetes": f"El paquete {indice + 1} necesita un nombre."})
+        for campo in _CAMPOS_PAQUETE - {"nombre"}:
+            valor = paquete[campo]
+            try:
+                finito = math.isfinite(float(valor)) if isinstance(valor, (int, float)) else False
+            except OverflowError:
+                finito = False
+            if (
+                isinstance(valor, bool)
+                or not isinstance(valor, (int, float))
+                or not finito
+                or valor < 0
+                or (campo != "peso_kg" and valor == 0)
+            ):
+                raise ValueError({
+                    "paquetes": f"El campo {campo} del paquete {indice + 1} no es valido."
+                })
+    return paquetes
 
 
 def lista_servicios(request):
@@ -60,8 +103,28 @@ def recomendar_mudanza(request):
     except (UnicodeDecodeError, json.JSONDecodeError):
         return JsonResponse({"error": "El cuerpo debe contener JSON valido."}, status=400)
 
+    if not isinstance(entrada_json, dict):
+        return JsonResponse({"error": "El cuerpo JSON debe ser un objeto."}, status=400)
+
     try:
-        entrada = validar_entrada(entrada_json)
+        metadata = {}
+        ubicaciones = ("origen", "destino")
+        ubicaciones_presentes = [campo in entrada_json for campo in ubicaciones]
+        if any(ubicaciones_presentes) and not all(ubicaciones_presentes):
+            raise ValueError({"ubicaciones": "Debes enviar origen y destino juntos."})
+        if all(ubicaciones_presentes):
+            metadata = {
+                campo: validar_coordenada(entrada_json[campo], campo)
+                for campo in ubicaciones
+            }
+        if "paquetes" in entrada_json:
+            metadata["paquetes"] = _validar_paquetes(entrada_json["paquetes"])
+        entrada = validar_entrada({
+            campo: valor
+            for campo, valor in entrada_json.items()
+            if campo not in (*ubicaciones, "paquetes")
+        })
+        entrada.update(metadata)
     except ValueError as error:
         return JsonResponse({"error": "Datos de entrada no validos.", "detalles": error.args[0]}, status=400)
 
@@ -83,6 +146,37 @@ def recomendar_mudanza(request):
     )
     respuesta = _solicitud_json(solicitud)
     return JsonResponse(respuesta, status=201)
+
+
+@csrf_exempt
+def calcular_distancia(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "Metodo no permitido."}, status=405)
+    try:
+        cuerpo = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "El cuerpo debe contener JSON valido."}, status=400)
+    if not isinstance(cuerpo, dict) or set(cuerpo) != {"origen", "destino"}:
+        return JsonResponse(
+            {"error": "El cuerpo debe contener origen y destino."},
+            status=400,
+        )
+
+    try:
+        origen = validar_coordenada(cuerpo["origen"], "origen")
+        destino = validar_coordenada(cuerpo["destino"], "destino")
+    except ValueError as error:
+        return JsonResponse({"error": str(error)}, status=400)
+
+    try:
+        ruta = calcular_ruta(origen, destino)
+    except RoutingConfigurationError as error:
+        logger.error("%s", error)
+        return JsonResponse({"error": "El servicio de rutas no esta configurado."}, status=503)
+    except RoutingServiceError as error:
+        logger.error("%s", error)
+        return JsonResponse({"error": str(error)}, status=502)
+    return JsonResponse(ruta)
 
 
 def lista_solicitudes(request):

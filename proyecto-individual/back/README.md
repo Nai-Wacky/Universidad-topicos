@@ -12,10 +12,14 @@ Desde `proyecto-individual/back`:
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver
+python manage.py runserver 0.0.0.0:8000
 ```
 
 La API queda disponible en `http://127.0.0.1:8000/api/`.
+Django carga automaticamente `ORS_API_KEY` desde `back/.env`. El archivo debe
+contener una linea como `ORS_API_KEY=tu-clave-de-openrouteservice`; tambien
+puedes definir `OPENROUTESERVICE_API_KEY` como variable de entorno. El `.env`
+esta excluido de Git: no incluyas la clave en Flutter ni la subas al repositorio.
 
 ## Endpoints
 
@@ -27,6 +31,9 @@ La API queda disponible en `http://127.0.0.1:8000/api/`.
   reglas, registra el resultado y devuelve un folio `MUD-` seguido de seis
   digitos.
 - `GET /api/mudanzas/<folio>/`: consulta la solicitud registrada.
+- `POST /api/rutas/distancia/`: obtiene la distancia por carretera (sin
+  geometria) de OpenRouteService. Recibe `origen` y `destino` como
+  `{ "lat": ..., "lng": ... }`.
 - `POST /api/asistente/`: clasifica el mensaje, responde con datos del catálogo
   o consulta una mudanza por su folio.
 
@@ -61,6 +68,20 @@ El `POST` recibe un objeto JSON con estas 18 claves:
   "trafico": "medio"
 }
 ```
+
+`POST /api/mudanzas/recomendar/` tambien acepta las coordenadas `origen` y
+`destino` (ambas con `lat` y `lng`) para conservarlas en el registro, ademas de
+las 18 caracteristicas usadas por el modelo. Puede incluir `paquetes`, una lista
+con nombre, peso y dimensiones para mostrar el detalle en el cliente.
+
+Para Flutter Web se permiten por defecto los origenes `localhost` y
+`127.0.0.1` en cualquier puerto (incluyendo el puerto dinamico de
+`flutter run -d web-server`). Los origenes adicionales se pueden configurar
+mediante `CORS_ALLOWED_ORIGINS`, separandolos con comas; el acceso local sigue
+permitido aunque se configure esa variable.
+Para permitir el emulador Android se incluye `10.0.2.2` en `ALLOWED_HOSTS`; en
+un dispositivo fisico agrega la IP del equipo cliente mediante
+`DJANGO_ALLOWED_HOSTS`.
 
 Las variables binarias (`elevador_origen`, `elevador_destino`,
 `fragil_alto`, `requiere_embalaje`) aceptan `0` o `1`. Los campos categoricos

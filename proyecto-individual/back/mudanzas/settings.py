@@ -11,9 +11,12 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -25,7 +28,14 @@ SECRET_KEY = 'django-insecure-t0!hsd1l2vlrh#1zd!*@@1&&hnbc_vm9*c0^%tt%e4k!3bgv=5
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        'DJANGO_ALLOWED_HOSTS',
+        'localhost,127.0.0.1,[::1],10.0.2.2',
+    ).split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -38,17 +48,36 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'mudanzas_api',
+    'corsheaders',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+CORS_ALLOWED_ORIGINS = [
+    origen.strip()
+    for origen in os.environ.get(
+        'CORS_ALLOWED_ORIGINS',
+        'http://localhost:5000,http://127.0.0.1:5000',
+    ).split(',')
+    if origen.strip()
+]
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$',
+]
+
+OPENROUTESERVICE_API_KEY = (
+    os.environ.get('OPENROUTESERVICE_API_KEY')
+    or os.environ.get('ORS_API_KEY', '')
+)
 
 ROOT_URLCONF = 'mudanzas.urls'
 

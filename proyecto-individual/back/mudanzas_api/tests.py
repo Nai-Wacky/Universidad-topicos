@@ -1,7 +1,9 @@
 import json
+from io import BytesIO
 from unittest.mock import patch
 
 from django.test import TestCase
+from django.test import override_settings
 from django.urls import reverse
 
 from .models import Servicio, SolicitudMudanza
@@ -27,6 +29,27 @@ ENTRADA_VALIDADA = {
     "urgencia": "programada",
     "trafico": "medio",
 }
+
+
+class CorsTests(TestCase):
+    def test_permite_puertos_dinamicos_de_flutter_en_localhost(self):
+        response = self.client.get(
+            reverse("mudanzas_api:lista-solicitudes"),
+            HTTP_ORIGIN="http://localhost:56683",
+        )
+
+        self.assertEqual(
+            response["access-control-allow-origin"],
+            "http://localhost:56683",
+        )
+
+    def test_no_permite_dominio_que_solo_empieza_con_localhost(self):
+        response = self.client.get(
+            reverse("mudanzas_api:lista-solicitudes"),
+            HTTP_ORIGIN="http://localhost.example.com:56683",
+        )
+
+        self.assertNotIn("access-control-allow-origin", response)
 
 
 class CatalogoApiTests(TestCase):
@@ -114,6 +137,98 @@ class RecomendadorApiTests(TestCase):
         self.assertEqual(response.json()["recomendacion"]["servicio"], "camion_3_5t_3p")
         self.assertEqual(response.json()["recomendacion"]["confianza"], 0.0)
         self.assertTrue(response.json()["recomendacion"]["corregido"])
+
+    def test_registra_ubicaciones_y_paquetes_junto_a_las_caracteristicas(self):
+        entrada = {
+            **ENTRADA_VALIDADA,
+            "origen": {"lat": 19.4, "lng": -99.1},
+            "destino": {"lat": 19.5, "lng": -99.2},
+            "paquetes": [{
+                "nombre": "Paquete 1",
+                "peso_kg": 25.0,
+                "largo_cm": 100.0,
+                "alto_cm": 80.0,
+                "ancho_cm": 50.0,
+                "volumen_m3": 0.4,
+            }],
+        }
+        response = self.client.post(
+            reverse("mudanzas_api:recomendar-mudanza"),
+            data=json.dumps(entrada),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["entrada"]["origen"], entrada["origen"])
+        self.assertEqual(response.json()["entrada"]["destino"], entrada["destino"])
+        self.assertEqual(response.json()["entrada"]["paquetes"], entrada["paquetes"])
+
+
+class RutaApiTests(TestCase):
+    def test_api_permite_origen_local_de_flutter_web(self):
+        response = self.client.options(
+            reverse("mudanzas_api:lista-solicitudes"),
+            HTTP_ORIGIN="http://localhost:5000",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response["access-control-allow-origin"],
+            "http://localhost:5000",
+        )
+
+    @override_settings(OPENROUTESERVICE_API_KEY="test-api-key")
+    @patch("mudanzas_api.routing.urlopen")
+    def test_calcula_y_devuelve_solo_distancia_sin_geometria(self, mock_urlopen):
+        mock_urlopen.return_value.__enter__.return_value.read.return_value = json.dumps({
+            "routes": [{"summary": {"distance": 12345.6}}],
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("mudanzas_api:calcular-distancia"),
+            data=json.dumps({
+                "origen": {"lat": 19.4, "lng": -99.1},
+                "destino": {"lat": 19.5, "lng": -99.2},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"distancia_km": 12.346})
+        request = mock_urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "test-api-key")
+        self.assertEqual(
+            request.full_url,
+            "https://api.heigit.org/openrouteservice/v2/directions/driving-car/json",
+        )
+        self.assertEqual(json.loads(request.data)["coordinates"], [[-99.1, 19.4], [-99.2, 19.5]])
+        self.assertFalse(json.loads(request.data)["geometry"])
+
+    def test_coordenadas_fuera_de_rango_devuelven_error(self):
+        response = self.client.post(
+            reverse("mudanzas_api:calcular-distancia"),
+            data=json.dumps({
+                "origen": {"lat": 91, "lng": 0},
+                "destino": {"lat": 19.5, "lng": -99.2},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    @override_settings(OPENROUTESERVICE_API_KEY="")
+    def test_ruta_sin_clave_configurada_devuelve_servicio_no_disponible(self):
+        response = self.client.post(
+            reverse("mudanzas_api:calcular-distancia"),
+            data=json.dumps({
+                "origen": {"lat": 19.4, "lng": -99.1},
+                "destino": {"lat": 19.5, "lng": -99.2},
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 503)
 
 
 class AsistenteApiTests(TestCase):
