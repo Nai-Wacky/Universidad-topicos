@@ -63,7 +63,7 @@ def _respuesta_solicitud(mudanza, intencion, folio):
     if intencion == "rastreo_folio":
         respuesta = (
             f"La solicitud {folio} está registrada. El servicio recomendado es {nombre_servicio}. "
-            "El sistema no cuenta con ubicación en vivo de la cuadrilla."
+            
         )
     else:
         respuesta = (
