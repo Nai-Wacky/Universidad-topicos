@@ -46,7 +46,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
   int _solicitudRuta = 0;
   bool _seleccionandoOrigen = true;
 
-  static const _centroMapa = LatLng(19.4326, -99.1332);
+  static const _centroMapa = LatLng(19.7006, -101.1844);
 
   @override
   void dispose() {

@@ -52,10 +52,12 @@ sin cifrar. Añade la IP del dispositivo a `DJANGO_ALLOWED_HOSTS` en el backend.
 
 - Menú lateral adaptable con Mudanzas, Vehículos y Asistente.
 - Lista de mudanzas, búsqueda por folio y detalle.
+- Chat con el asistente virtual para consultar folios, servicios y orientación
+  para solicitar una recomendación.
 - Creación de mudanza: paquetes con peso y dimensiones, totales calculados,
   características de acceso e inmueble, selección de origen/destino en el mapa,
   distancia por carretera desde OpenRouteService y recomendación del backend.
-- Vehículos y Asistente son pantallas provisionales.
+- Vehículos muestra el catálogo de servicios del backend.
 
 Los paquetes de más de 60 kg se cuentan como objetos pesados. Su volumen se
 calcula a partir de las dimensiones en centímetros y se convierte a metros

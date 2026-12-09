@@ -93,6 +93,29 @@ def main():
         print("Primeros niveles del árbol:")
         print(export_text(modelo.named_steps["arbol"], feature_names=nombres, max_depth=3))
 
+    importancias = modelo.named_steps["arbol"].feature_importances_
+    ranking = (
+        pd.DataFrame({"campo": nombres, "importancia": importancias})
+        .sort_values("importancia", ascending=False)
+    )
+    print("Top 10 campos más críticos para el árbol:")
+    print(ranking.head(10).to_string(index=False))
+
+    def columna_original(nombre):
+        for col in NUMERICAS + CATEGORICAS:
+            if nombre == col or nombre.startswith(col + "_"):
+                return col
+        return nombre
+
+    ranking["columna_original"] = ranking["campo"].map(columna_original)
+    resumen = (
+        ranking.groupby("columna_original", as_index=False)["importancia"]
+        .sum()
+        .sort_values("importancia", ascending=False)
+    )
+    print("\nImportancia total por campo original:")
+    print(resumen.to_string(index=False))
+
     # 8. Guardar el modelo entrenado en un archivo. Cualquier programa puede
     #    cargarlo después con joblib.load, sin volver a entrenar.
     joblib.dump(modelo, args.salida)

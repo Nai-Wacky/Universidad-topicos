@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'screens/asistente_screen.dart';
 import 'screens/mudanzas_screen.dart';
+import 'screens/vehiculos_screen.dart';
 import 'services/mudanza_api.dart';
 
 void main() {
@@ -28,7 +30,10 @@ class MudanzasApp extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 13,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: const BorderSide(color: Color(0xFFD8E0F2)),
@@ -64,6 +69,8 @@ class _MudanzasShellState extends State<MudanzasShell> {
 
   Widget _contenido() {
     if (_pagina == 0) return MudanzasScreen(api: widget.api);
+    if (_pagina == 1) return VehiculosScreen(api: widget.api);
+    if (_pagina == 2) return AsistenteScreen(api: widget.api);
     return Center(
       child: Text(
         _titulos[_pagina],
@@ -163,7 +170,10 @@ class _MenuLateral extends StatelessWidget {
             ),
             for (var index = 0; index < _items.length; index++)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 child: _MenuItem(
                   icon: _items[index].$1,
                   label: _items[index].$2,
@@ -193,7 +203,9 @@ class _MenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = seleccionado ? const Color(0xFF2855AA) : const Color(0xFF9BAAC1);
+    final foreground = seleccionado
+        ? const Color(0xFF2855AA)
+        : const Color(0xFF9BAAC1);
     return Material(
       color: seleccionado ? const Color(0xFFE9EDFF) : Colors.transparent,
       borderRadius: BorderRadius.circular(14),

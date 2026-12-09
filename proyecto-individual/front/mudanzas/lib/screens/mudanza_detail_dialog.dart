@@ -14,6 +14,8 @@ class MudanzaDetailDialog extends StatelessWidget {
         ? (recomendacion['ranking'] as List).whereType<Map>().toList()
         : const <Map>[];
     return Dialog(
+      backgroundColor: const Color(0xFFFFFFFF),
+      surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(20),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700, maxHeight: 780),
@@ -29,17 +31,26 @@ class MudanzaDetailDialog extends StatelessWidget {
                       children: [
                         const Text(
                           'Detalle de mudanza',
-                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           mudanza.folio,
-                          style: const TextStyle(color: Color(0xFF2855AA), fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            color: Color(0xFF2855AA),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
                 ],
               ),
             ),
@@ -51,11 +62,26 @@ class MudanzaDetailDialog extends StatelessWidget {
                   _SeccionDetalle(
                     titulo: 'Resumen y recomendación',
                     children: [
-                      _DatoDetalle('Servicio', mudanza.servicio['nombre']?.toString() ?? '—'),
-                      _DatoDetalle('Volumen total', '${mudanza.volumenM3.toStringAsFixed(2)} m³'),
-                      _DatoDetalle('Peso total', '${mudanza.pesoKg.toStringAsFixed(1)} kg'),
-                      _DatoDetalle('Objetos pesados (>60 kg)', '${mudanza.entrada['num_objetos_pesados'] ?? 0}'),
-                      _DatoDetalle('Distancia de ruta', '${mudanza.distanciaKm.toStringAsFixed(2)} km'),
+                      _DatoDetalle(
+                        'Servicio',
+                        mudanza.servicio['nombre']?.toString() ?? '—',
+                      ),
+                      _DatoDetalle(
+                        'Volumen total',
+                        '${mudanza.volumenM3.toStringAsFixed(2)} m³',
+                      ),
+                      _DatoDetalle(
+                        'Peso total',
+                        '${mudanza.pesoKg.toStringAsFixed(1)} kg',
+                      ),
+                      _DatoDetalle(
+                        'Objetos pesados (>60 kg)',
+                        '${mudanza.entrada['num_objetos_pesados'] ?? 0}',
+                      ),
+                      _DatoDetalle(
+                        'Distancia de ruta',
+                        '${mudanza.distanciaKm.toStringAsFixed(2)} km',
+                      ),
                       _DatoDetalle(
                         'Confianza',
                         recomendacion['confianza'] is num
@@ -67,7 +93,10 @@ class MudanzaDetailDialog extends StatelessWidget {
                         recomendacion['corregido'] == true ? 'Sí' : 'No',
                       ),
                       if (mudanza.creadaEn != null)
-                        _DatoDetalle('Fecha de registro', _formatearFecha(mudanza.creadaEn!)),
+                        _DatoDetalle(
+                          'Fecha de registro',
+                          _formatearFecha(mudanza.creadaEn!),
+                        ),
                     ],
                   ),
                   if (ranking.isNotEmpty) ...[
@@ -93,12 +122,21 @@ class MudanzaDetailDialog extends StatelessWidget {
                         if (mudanza.entrada.containsKey(campo.key))
                           _DatoDetalle(
                             campo.value,
-                            _formatearEntrada(campo.key, mudanza.entrada[campo.key]),
+                            _formatearEntrada(
+                              campo.key,
+                              mudanza.entrada[campo.key],
+                            ),
                           ),
                       if (mudanza.entrada['origen'] is Map)
-                        _DatoDetalle('Origen', _formatearCoordenada(mudanza.entrada['origen'])),
+                        _DatoDetalle(
+                          'Origen',
+                          _formatearCoordenada(mudanza.entrada['origen']),
+                        ),
                       if (mudanza.entrada['destino'] is Map)
-                        _DatoDetalle('Destino', _formatearCoordenada(mudanza.entrada['destino'])),
+                        _DatoDetalle(
+                          'Destino',
+                          _formatearCoordenada(mudanza.entrada['destino']),
+                        ),
                     ],
                   ),
                   if (mudanza.entrada['paquetes'] is List &&
@@ -107,12 +145,13 @@ class MudanzaDetailDialog extends StatelessWidget {
                     _SeccionDetalle(
                       titulo: 'Paquetes',
                       children: [
-                        for (final paquete in mudanza.entrada['paquetes'] as List)
+                        for (final paquete
+                            in mudanza.entrada['paquetes'] as List)
                           if (paquete is Map)
                             _DatoDetalle(
                               paquete['nombre']?.toString() ?? 'Paquete',
                               '${paquete['peso_kg']} kg · ${paquete['largo_cm']} × '
-                                  '${paquete['alto_cm']} × ${paquete['ancho_cm']} cm',
+                              '${paquete['alto_cm']} × ${paquete['ancho_cm']} cm',
                             ),
                       ],
                     ),
@@ -152,13 +191,17 @@ String _formatearEntrada(String campo, dynamic valor) {
     return valor == 1 ? 'Sí' : 'No';
   }
   if (campo == 'piso_origen' || campo == 'piso_destino') {
-    final piso = valor is num ? valor.toInt() : int.tryParse(valor.toString()) ?? 0;
+    final piso = valor is num
+        ? valor.toInt()
+        : int.tryParse(valor.toString()) ?? 0;
     if (piso == 0) return 'Planta baja';
     if (piso == 1) return '1er piso';
     return '$piso° piso';
   }
   if (campo == 'hora_inicio') {
-    final hora = valor is num ? valor.toInt() : int.tryParse(valor.toString()) ?? 0;
+    final hora = valor is num
+        ? valor.toInt()
+        : int.tryParse(valor.toString()) ?? 0;
     return '${hora.toString().padLeft(2, '0')}:00';
   }
   if (campo == 'distancia_acarreo_m') return '$valor m';
@@ -213,7 +256,10 @@ class _SeccionDetalle extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(titulo, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        Text(
+          titulo,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
@@ -240,13 +286,21 @@ class _DatoDetalle extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(etiqueta, style: const TextStyle(color: Color(0xFF707B96)))),
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: const TextStyle(color: Color(0xFF707B96)),
+            ),
+          ),
           const SizedBox(width: 14),
           Flexible(
             child: Text(
               valor,
               textAlign: TextAlign.end,
-              style: const TextStyle(color: Color(0xFF253252), fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Color(0xFF253252),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

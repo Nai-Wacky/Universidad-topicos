@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../models/mudanza.dart';
+import '../models/servicio_mudanza.dart';
 
 class MudanzaApiException implements Exception {
   const MudanzaApiException(this.message);
@@ -83,6 +84,30 @@ class MudanzaApi {
         .toList();
   }
 
+  Future<List<ServicioMudanza>> listarServicios() async {
+    final response = await _client
+        .get(_uri('servicios/'))
+        .timeout(const Duration(seconds: 20));
+    final data = _decodificar(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MudanzaApiException(
+        data['error']?.toString() ?? 'No se pudieron cargar los vehículos.',
+      );
+    }
+    final items = data['servicios'];
+    if (items is! List) {
+      throw const MudanzaApiException(
+        'El servidor devolvió un catálogo de vehículos inválido.',
+      );
+    }
+    return items
+        .whereType<Map>()
+        .map(
+          (item) => ServicioMudanza.fromJson(Map<String, dynamic>.from(item)),
+        )
+        .toList();
+  }
+
   Future<Mudanza> crearMudanza(Map<String, dynamic> datos) async {
     final data = await _post('mudanzas/recomendar/', datos);
     return Mudanza.fromJson(data);
@@ -100,5 +125,16 @@ class MudanzaApi {
       );
     }
     return distance.toDouble();
+  }
+
+  Future<Map<String, dynamic>> consultarAsistente(String mensaje) async {
+    final data = await _post('asistente/', {'mensaje': mensaje});
+    if (data['respuesta'] is! String ||
+        (data['respuesta'] as String).trim().isEmpty) {
+      throw const MudanzaApiException(
+        'El asistente devolvió una respuesta inválida.',
+      );
+    }
+    return data;
   }
 }

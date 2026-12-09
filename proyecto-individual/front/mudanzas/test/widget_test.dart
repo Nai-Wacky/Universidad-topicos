@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mudanzas/main.dart';
 import 'package:mudanzas/models/mudanza.dart';
+import 'package:mudanzas/models/servicio_mudanza.dart';
 import 'package:mudanzas/services/mudanza_api.dart';
 
 void main() {
@@ -58,24 +60,95 @@ void main() {
     expect(find.byKey(const ValueKey('mudanzas-table')), findsNothing);
   });
 
-  testWidgets('el menú abre las pantallas provisionales', (tester) async {
+  testWidgets('el detalle de mudanza tiene fondo blanco', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(home: MudanzasShell(api: FakeMudanzaApi(const []))),
+      MaterialApp(
+        home: MudanzasShell(api: FakeMudanzaApi([_mudanza('MUD-123456')])),
+      ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MUD-123456'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
+      const Color(0xFFFFFFFF),
+    );
+  });
+
+  testWidgets('la página de vehículos muestra el catálogo del backend', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final api = FakeMudanzaApi(const [], servicios: [_servicio()]);
+    await tester.pumpWidget(MaterialApp(home: MudanzasShell(api: api)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Vehículos').first);
     await tester.pumpAndSettle();
-    expect(find.text('Vehículos'), findsWidgets);
+    expect(find.text('Vehículos de servicio'), findsOneWidget);
+    expect(find.text('Pickup + 2 personas'), findsOneWidget);
+    expect(find.text('Volumen max.'), findsOneWidget);
+    expect(find.text('4.5'), findsOneWidget);
+    expect(find.text('800'), findsOneWidget);
+    expect(find.text('60'), findsOneWidget);
+    expect(find.byKey(const ValueKey('vehicles-table')), findsOneWidget);
 
     await tester.tap(find.text('Asistente').first);
     await tester.pumpAndSettle();
-    expect(find.text('Asistente'), findsWidgets);
+    expect(find.text('Asistente virtual'), findsOneWidget);
+    expect(
+      find.textContaining('Puedo ayudarte a consultar una mudanza'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-message-input')),
+      '¿Qué vehículos hay?',
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-send-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Qué vehículos hay?'), findsOneWidget);
+    expect(find.text('Respuesta para: ¿Qué vehículos hay?'), findsOneWidget);
+    expect(api.mensajesAsistente, ['¿Qué vehículos hay?']);
+  });
+
+  testWidgets('la página de vehículos usa tarjetas en pantallas estrechas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MudanzasShell(
+          api: FakeMudanzaApi(const [], servicios: [_servicio()]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vehículos').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vehículos de servicio'), findsOneWidget);
+    expect(find.text('1. Pickup + 2 personas'), findsOneWidget);
+    expect(find.text('Volumen max.'), findsOneWidget);
+    expect(find.text('Peso max.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('vehicles-table')), findsNothing);
   });
 
   testWidgets('calcula volumen y cuenta objetos con peso mayor a 60 kg', (
@@ -92,6 +165,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nueva mudanza'));
     await tester.pumpAndSettle();
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.initialCenter.latitude, closeTo(19.7006, 0.0001));
+    expect(map.options.initialCenter.longitude, closeTo(-101.1844, 0.0001));
 
     expect(
       tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
@@ -163,13 +240,32 @@ void main() {
 }
 
 class FakeMudanzaApi extends MudanzaApi {
-  FakeMudanzaApi(this.mudanzas);
+  FakeMudanzaApi(this.mudanzas, {this.servicios = const []});
 
   final List<Mudanza> mudanzas;
+  final List<ServicioMudanza> servicios;
+  final List<String> mensajesAsistente = [];
 
   @override
   Future<List<Mudanza>> listarMudanzas() async => mudanzas;
+
+  @override
+  Future<List<ServicioMudanza>> listarServicios() async => servicios;
+
+  @override
+  Future<Map<String, dynamic>> consultarAsistente(String mensaje) async {
+    mensajesAsistente.add(mensaje);
+    return {'respuesta': 'Respuesta para: $mensaje'};
+  }
 }
+
+ServicioMudanza _servicio() => const ServicioMudanza(
+  id: 1,
+  nombre: 'Pickup + 2 personas',
+  volumenMaximoM3: 4.5,
+  pesoMaximoKg: 800,
+  distanciaMaximaKm: 60,
+);
 
 Mudanza _mudanza(String folio) => Mudanza(
   folio: folio,
