@@ -22,8 +22,6 @@ FEATURES = (
     "tipo_inmueble",
     "acceso_calle",
     "zona",
-    "clima",
-    "urgencia",
     "trafico",
 )
 
@@ -41,27 +39,17 @@ INTEGER_FEATURES = {
 CATEGORICAL_FEATURES = {
     "tipo_inmueble": {"estudio", "departamento", "casa_chica", "casa_grande", "oficina"},
     "acceso_calle": {"amplia", "angosta", "privada_restringida"},
-    "zona": {"centro", "residencial", "periferia", "foranea"},
-    "clima": {"despejado", "lluvia"},
-    "urgencia": {"programada", "express", "mismo_dia"},
+    "zona": {"local", "foranea"},
     "trafico": {"bajo", "medio", "alto"},
 }
 
-CUADRILLA = {
-    "pickup_2p": 2,
-    "van_2p": 2,
-    "camion_3_5t_3p": 3,
-    "camion_5t_4p": 4,
-    "torton_6p": 6,
-}
-
 LIMITES = {
-    "pickup_2p": {"volumen_m3": 4.5, "peso_total_kg": 800, "distancia_km": 60},
-    "van_2p": {"volumen_m3": 10.0, "peso_total_kg": 1300, "distancia_km": 150},
-    "camion_3_5t_3p": {"volumen_m3": 22.0, "peso_total_kg": 3500, "distancia_km": 600},
+    "van_2p": {"volumen_m3": 11.0, "peso_total_kg": 1500, "distancia_km": 150},
+    "camion_3_5t_3p": {"volumen_m3": 20.0, "peso_total_kg": 3500, "distancia_km": 600},
     "camion_5t_4p": {"volumen_m3": 38.0, "peso_total_kg": 5000, "distancia_km": 600},
     "torton_6p": {"volumen_m3": 65.0, "peso_total_kg": 12000, "distancia_km": 600},
 }
+SERVICIOS_ESPERADOS = frozenset(LIMITES)
 
 _modelo = None
 
@@ -134,12 +122,21 @@ def _cargar_modelo():
     modelo = joblib.load(ruta)
     columnas = tuple(getattr(modelo, "feature_names_in_", ()))
     if columnas != FEATURES:
-        raise RuntimeError("Las columnas del modelo no coinciden con las entradas esperadas por la API.")
+        raise ModeloNoDisponibleError(
+            "El modelo de mudanzas esta desactualizado: sus columnas no coinciden con las 16 entradas de la API."
+        )
+    clases = frozenset(map(str, getattr(modelo, "classes_", ())))
+    if clases != SERVICIOS_ESPERADOS:
+        raise ModeloNoDisponibleError(
+            "El modelo de mudanzas esta desactualizado: debe tener las cuatro clases de servicio actuales."
+        )
     _modelo = modelo
     return _modelo
 
 
 def es_posible(servicio, mudanza):
+    if servicio not in LIMITES:
+        return False
     limite = LIMITES[servicio]
     if (
         mudanza["volumen_m3"] > limite["volumen_m3"]
@@ -152,16 +149,14 @@ def es_posible(servicio, mudanza):
         return False
     if mudanza["acceso_calle"] == "privada_restringida" and servicio == "torton_6p":
         return False
-    if servicio == "pickup_2p" and (mudanza["clima"] == "lluvia" or mudanza["fragil_alto"] == 1):
-        return False
-    if mudanza["num_objetos_pesados"] >= 3 and CUADRILLA[servicio] < 3:
+    if mudanza["num_objetos_pesados"] >= 3 and servicio == "van_2p":
         return False
 
     pisos_sin_elevador = (
         mudanza["piso_origen"] * (1 - mudanza["elevador_origen"])
         + mudanza["piso_destino"] * (1 - mudanza["elevador_destino"])
     )
-    if pisos_sin_elevador >= 3 and mudanza["volumen_m3"] > 12 and CUADRILLA[servicio] < 3:
+    if pisos_sin_elevador >= 3 and mudanza["volumen_m3"] > 12 and servicio == "van_2p":
         return False
     return True
 

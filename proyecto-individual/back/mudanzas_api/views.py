@@ -7,6 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .asistente import AsistenteNoDisponibleError, responder as responder_asistente
 from .models import Servicio, SolicitudMudanza
+from .pricing import calcular_cotizacion
 from .recommender import ModeloNoDisponibleError, recomendar, validar_entrada
 from .routing import (
     RoutingConfigurationError,
@@ -46,6 +47,7 @@ def _solicitud_json(solicitud):
         "creada_en": solicitud.creada_en.isoformat(),
         "entrada": solicitud.entrada,
         "recomendacion": solicitud.recomendacion,
+        "cotizacion": solicitud.cotizacion,
         "servicio": _servicio_json(solicitud.servicio),
     }
 
@@ -139,10 +141,12 @@ def recomendar_mudanza(request):
         logger.error("El servicio recomendado %s no existe o esta inactivo.", resultado["servicio"])
         return JsonResponse({"error": "El catalogo de servicios no esta sincronizado con el modelo."}, status=503)
 
+    cotizacion = calcular_cotizacion(entrada, resultado["servicio"])
     solicitud = SolicitudMudanza.objects.create(
         servicio=servicio,
         entrada=entrada,
         recomendacion=resultado,
+        cotizacion=cotizacion,
     )
     respuesta = _solicitud_json(solicitud)
     return JsonResponse(respuesta, status=201)
@@ -216,6 +220,7 @@ def asistente(request):
             "creada_en": solicitud.creada_en.isoformat(),
             "servicio": _servicio_json(solicitud.servicio),
             "recomendacion": solicitud.recomendacion,
+            "cotizacion": solicitud.cotizacion,
         }
 
     def listar_servicios():

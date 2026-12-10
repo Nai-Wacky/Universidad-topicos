@@ -10,6 +10,10 @@ class MudanzaDetailDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final recomendacion = mudanza.recomendacion;
+    final cotizacion = mudanza.cotizacion;
+    final desglose = cotizacion?['desglose'] is Map
+        ? Map<String, dynamic>.from(cotizacion!['desglose'] as Map)
+        : const <String, dynamic>{};
     final ranking = recomendacion['ranking'] is List
         ? (recomendacion['ranking'] as List).whereType<Map>().toList()
         : const <Map>[];
@@ -99,6 +103,28 @@ class MudanzaDetailDialog extends StatelessWidget {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 20),
+                  _SeccionDetalle(
+                    titulo: 'Cotización estimada (MXN)',
+                    children: [
+                      if (cotizacion == null)
+                        const _DatoDetalle(
+                          'Estado',
+                          'No disponible para esta solicitud',
+                        )
+                      else ...[
+                        _DatoDetalle(
+                          'Total estimado',
+                          _formatearMonto(cotizacion['total_mxn']),
+                        ),
+                        for (final concepto in desglose.entries)
+                          _DatoDetalle(
+                            _conceptosCotizacion[concepto.key] ?? concepto.key,
+                            _formatearMonto(concepto.value),
+                          ),
+                      ],
+                    ],
+                  ),
                   if (ranking.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     _SeccionDetalle(
@@ -170,8 +196,6 @@ const _camposEntrada = {
   'tipo_inmueble': 'Tipo de inmueble',
   'acceso_calle': 'Acceso a la calle',
   'zona': 'Zona',
-  'clima': 'Clima',
-  'urgencia': 'Urgencia',
   'trafico': 'Tráfico',
   'piso_origen': 'Piso de origen',
   'piso_destino': 'Piso de destino',
@@ -215,21 +239,29 @@ String _formatearEntrada(String campo, dynamic valor) {
     'amplia': 'Amplia',
     'angosta': 'Angosta',
     'privada_restringida': 'Privada restringida',
-    'centro': 'Centro',
-    'residencial': 'Residencial',
-    'periferia': 'Periferia',
+    'local': 'Local',
     'foranea': 'Foránea',
-    'despejado': 'Despejado',
-    'lluvia': 'Lluvia',
-    'programada': 'Programada',
-    'express': 'Express',
-    'mismo_dia': 'Mismo día',
     'bajo': 'Bajo',
     'medio': 'Medio',
     'alto': 'Alto',
   };
   return nombres[valor] ?? valor?.toString() ?? '—';
 }
+
+const _conceptosCotizacion = {
+  'base_unidad_cuadrilla': 'Tarifa base',
+  'traslado_km': 'Traslado por kilómetro',
+  'carga_descarga_volumen': 'Carga y descarga por volumen',
+  'objetos_pesados': 'Objetos pesados',
+  'pisos_sin_elevador': 'Pisos sin elevador',
+  'acarreo_largo': 'Acarreo mayor a 20 m',
+  'embalaje': 'Embalaje',
+  'manejo_fragil': 'Manejo de objetos frágiles',
+  'foraneo_casetas_viaticos': 'Casetas y viáticos (foránea)',
+};
+
+String _formatearMonto(dynamic valor) =>
+    valor is num ? '\$${valor.toStringAsFixed(2)} MXN' : '—';
 
 String _formatearCoordenada(dynamic valor) {
   if (valor is! Map) return '—';

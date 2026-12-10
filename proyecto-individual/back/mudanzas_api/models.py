@@ -34,6 +34,7 @@ class SolicitudMudanza(models.Model):
     servicio = models.ForeignKey(Servicio, on_delete=models.PROTECT, related_name="solicitudes")
     entrada = models.JSONField()
     recomendacion = models.JSONField()
+    cotizacion = models.JSONField(null=True, blank=True, default=None)
     creada_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:

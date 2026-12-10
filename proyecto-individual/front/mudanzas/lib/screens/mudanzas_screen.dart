@@ -217,7 +217,14 @@ class _MudanzasScreenState extends State<MudanzasScreen> {
             children: [
               const _FilaTabla(
                 encabezado: true,
-                celdas: ['Folio', 'Volumen (m³)', 'Peso (kg)', 'Distancia (km)', 'Recomendación'],
+                celdas: [
+                  'Folio',
+                  'Volumen (m³)',
+                  'Peso (kg)',
+                  'Distancia (km)',
+                  'Recomendación',
+                  'Costo (MXN)',
+                ],
               ),
               for (final mudanza in mudanzas)
                 _FilaMudanza(
@@ -259,6 +266,9 @@ class _FilaMudanza extends StatelessWidget {
           mudanza.pesoKg.toStringAsFixed(1),
           mudanza.distanciaKm.toStringAsFixed(2),
           recomendacion,
+          mudanza.totalCotizacionMxn == null
+              ? '—'
+              : '\$${mudanza.totalCotizacionMxn!.toStringAsFixed(2)}',
         ],
         primeraEnNegrita: true,
       ),
@@ -277,7 +287,7 @@ class _FilaTabla extends StatelessWidget {
   final bool encabezado;
   final bool primeraEnNegrita;
 
-  static const _proporciones = [18, 17, 15, 17, 25];
+  static const _proporciones = [18, 13, 12, 14, 25, 18];
 
   @override
   Widget build(BuildContext context) {
@@ -330,6 +340,12 @@ class _TarjetaMudanza extends StatelessWidget {
       ('Peso', '${mudanza.pesoKg.toStringAsFixed(1)} kg'),
       ('Distancia', '${mudanza.distanciaKm.toStringAsFixed(2)} km'),
       ('Recomendación', recomendacion),
+      (
+        'Cotización',
+        mudanza.totalCotizacionMxn == null
+            ? 'No disponible'
+            : '\$${mudanza.totalCotizacionMxn!.toStringAsFixed(2)} MXN',
+      ),
     ];
 
     return Material(
@@ -443,6 +459,14 @@ class _ResultadoMudanza extends StatelessWidget {
           const SizedBox(height: 12),
           Text('Recomendación: $servicio'),
           Text('Confianza del modelo: $confianzaTexto'),
+          if (creada.totalCotizacionMxn != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Cotización estimada: '
+              '\$${creada.totalCotizacionMxn!.toStringAsFixed(2)} MXN',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
           if (creada.recomendacion['corregido'] == true)
             const Padding(
               padding: EdgeInsets.only(top: 8),

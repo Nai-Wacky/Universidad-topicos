@@ -5,6 +5,7 @@ class Mudanza {
     required this.entrada,
     required this.recomendacion,
     required this.servicio,
+    this.cotizacion,
   });
 
   final String folio;
@@ -12,10 +13,15 @@ class Mudanza {
   final Map<String, dynamic> entrada;
   final Map<String, dynamic> recomendacion;
   final Map<String, dynamic> servicio;
+  final Map<String, dynamic>? cotizacion;
 
   double get volumenM3 => _numero(entrada['volumen_m3']);
   double get pesoKg => _numero(entrada['peso_total_kg']);
   double get distanciaKm => _numero(entrada['distancia_km']);
+  double? get totalCotizacionMxn {
+    final total = cotizacion?['total_mxn'];
+    return total is num ? total.toDouble() : null;
+  }
 
   factory Mudanza.fromJson(Map<String, dynamic> json) {
     return Mudanza(
@@ -24,6 +30,7 @@ class Mudanza {
       entrada: _mapa(json['entrada']),
       recomendacion: _mapa(json['recomendacion']),
       servicio: _mapa(json['servicio']),
+      cotizacion: json['cotizacion'] is Map ? _mapa(json['cotizacion']) : null,
     );
   }
 }

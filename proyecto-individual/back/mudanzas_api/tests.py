@@ -1,12 +1,15 @@
 import json
-from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import TestCase
 from django.test import override_settings
 from django.urls import reverse
 
+from . import recommender
 from .models import Servicio, SolicitudMudanza
+from .pricing import calcular_cotizacion
+from .recommender import FEATURES, LIMITES, ModeloNoDisponibleError, es_posible, validar_entrada
 
 
 ENTRADA_VALIDADA = {
@@ -24,11 +27,19 @@ ENTRADA_VALIDADA = {
     "hora_inicio": 10,
     "tipo_inmueble": "estudio",
     "acceso_calle": "angosta",
-    "zona": "centro",
-    "clima": "despejado",
-    "urgencia": "programada",
+    "zona": "local",
     "trafico": "medio",
 }
+
+
+class ModeloRecomendadorPrueba:
+    feature_names_in_ = FEATURES
+    classes_ = ("camion_3_5t_3p", "camion_5t_4p", "torton_6p", "van_2p")
+
+    def predict_proba(self, datos):
+        if tuple(datos.columns) != FEATURES:
+            raise AssertionError("El recomendador recibio columnas fuera de orden.")
+        return [[0.445, 0.206, 0.2, 0.149]]
 
 
 class CorsTests(TestCase):
@@ -60,8 +71,18 @@ class CatalogoApiTests(TestCase):
         claves = {servicio["clave"] for servicio in response.json()["servicios"]}
         self.assertEqual(
             claves,
-            {"pickup_2p", "van_2p", "camion_3_5t_3p", "camion_5t_4p", "torton_6p"},
+            {"van_2p", "camion_3_5t_3p", "camion_5t_4p", "torton_6p"},
         )
+        self.assertEqual(len(response.json()["servicios"]), 4)
+        van = next(servicio for servicio in response.json()["servicios"] if servicio["clave"] == "van_2p")
+        camion = next(
+            servicio
+            for servicio in response.json()["servicios"]
+            if servicio["clave"] == "camion_3_5t_3p"
+        )
+        self.assertEqual(van["capacidad_volumen_m3"], 11)
+        self.assertEqual(van["capacidad_peso_kg"], 1500)
+        self.assertEqual(camion["capacidad_volumen_m3"], 20)
 
     def test_servicio_inexistente_devuelve_404(self):
         response = self.client.get(
@@ -72,6 +93,14 @@ class CatalogoApiTests(TestCase):
 
 
 class RecomendadorApiTests(TestCase):
+    def setUp(self):
+        self.modelo_patcher = patch(
+            "mudanzas_api.recommender._cargar_modelo",
+            return_value=ModeloRecomendadorPrueba(),
+        )
+        self.modelo_patcher.start()
+        self.addCleanup(self.modelo_patcher.stop)
+
     def test_post_recomienda_registra_y_permite_consultar_por_folio(self):
         response = self.client.post(
             reverse("mudanzas_api:recomendar-mudanza"),
@@ -86,12 +115,14 @@ class RecomendadorApiTests(TestCase):
         self.assertIn("corregido", body["recomendacion"])
         self.assertIn("ranking", body["recomendacion"])
         self.assertEqual(body["entrada"], ENTRADA_VALIDADA)
+        self.assertEqual(body["cotizacion"]["total_mxn"], 2102.0)
         self.assertEqual(SolicitudMudanza.objects.count(), 1)
 
         listado = self.client.get(reverse("mudanzas_api:lista-solicitudes"))
         self.assertEqual(listado.status_code, 200)
         self.assertEqual(len(listado.json()["mudanzas"]), 1)
         self.assertEqual(listado.json()["mudanzas"][0]["folio"], body["folio"])
+        self.assertEqual(listado.json()["mudanzas"][0]["cotizacion"], body["cotizacion"])
 
         consulta = self.client.get(
             reverse(
@@ -101,6 +132,7 @@ class RecomendadorApiTests(TestCase):
         )
         self.assertEqual(consulta.status_code, 200)
         self.assertEqual(consulta.json()["folio"], body["folio"])
+        self.assertEqual(consulta.json()["cotizacion"], body["cotizacion"])
 
     def test_lista_solicitudes_vacia_devuelve_lista_vacia(self):
         response = self.client.get(reverse("mudanzas_api:lista-solicitudes"))
@@ -108,8 +140,12 @@ class RecomendadorApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"mudanzas": []})
 
-    def test_entrada_invalida_no_se_registra(self):
-        entrada = {**ENTRADA_VALIDADA, "clima": "tormenta"}
+    def test_campos_del_esquema_anterior_se_rechazan(self):
+        entrada = {
+            **ENTRADA_VALIDADA,
+            "clima": "despejado",
+            "urgencia": "programada",
+        }
         response = self.client.post(
             reverse("mudanzas_api:recomendar-mudanza"),
             data=json.dumps(entrada),
@@ -117,8 +153,21 @@ class RecomendadorApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("clima", response.json()["detalles"])
+        self.assertEqual(
+            response.json()["detalles"]["desconocidas"],
+            ["clima", "urgencia"],
+        )
         self.assertEqual(SolicitudMudanza.objects.count(), 0)
+
+    def test_zona_acepta_solo_local_y_foranea(self):
+        for zona in ("local", "foranea"):
+            with self.subTest(zona=zona):
+                valores = validar_entrada({**ENTRADA_VALIDADA, "zona": zona})
+                self.assertEqual(valores["zona"], zona)
+
+        with self.assertRaises(ValueError) as error:
+            validar_entrada({**ENTRADA_VALIDADA, "zona": "centro"})
+        self.assertIn("zona", error.exception.args[0])
 
     def test_se_conserva_fallback_actual_si_todos_los_servicios_son_imposibles(self):
         entrada = {
@@ -162,6 +211,79 @@ class RecomendadorApiTests(TestCase):
         self.assertEqual(response.json()["entrada"]["origen"], entrada["origen"])
         self.assertEqual(response.json()["entrada"]["destino"], entrada["destino"])
         self.assertEqual(response.json()["entrada"]["paquetes"], entrada["paquetes"])
+
+
+class ReglasRecomendadorTests(TestCase):
+    def test_limites_maximos_del_modelo_se_aceptan_y_al_rebasarse_no(self):
+        mudanza = {
+            **ENTRADA_VALIDADA,
+            "volumen_m3": 11,
+            "peso_total_kg": 1500,
+            "distancia_km": 150,
+            "acceso_calle": "amplia",
+        }
+        self.assertTrue(es_posible("van_2p", mudanza))
+
+        for campo, valor in (
+            ("volumen_m3", 11.01),
+            ("peso_total_kg", 1500.01),
+            ("distancia_km", 150.01),
+        ):
+            with self.subTest(campo=campo):
+                self.assertFalse(es_posible("van_2p", {**mudanza, campo: valor}))
+
+        self.assertEqual(
+            set(LIMITES),
+            {"van_2p", "camion_3_5t_3p", "camion_5t_4p", "torton_6p"},
+        )
+
+    def test_restricciones_de_acceso_objetos_pesados_y_escaleras(self):
+        mudanza = {**ENTRADA_VALIDADA, "acceso_calle": "angosta"}
+        self.assertFalse(es_posible("camion_5t_4p", mudanza))
+        self.assertFalse(es_posible("torton_6p", mudanza))
+
+        mudanza = {**ENTRADA_VALIDADA, "acceso_calle": "privada_restringida"}
+        self.assertFalse(es_posible("torton_6p", mudanza))
+        self.assertTrue(es_posible("camion_5t_4p", mudanza))
+
+        mudanza = {**ENTRADA_VALIDADA, "num_objetos_pesados": 3}
+        self.assertFalse(es_posible("van_2p", mudanza))
+        self.assertTrue(es_posible("camion_3_5t_3p", mudanza))
+
+        mudanza = {
+            **ENTRADA_VALIDADA,
+            "volumen_m3": 12.01,
+            "piso_origen": 2,
+            "piso_destino": 1,
+        }
+        self.assertFalse(es_posible("van_2p", mudanza))
+        self.assertTrue(es_posible("camion_3_5t_3p", mudanza))
+
+    def test_modelo_con_clases_o_features_antiguos_se_rechaza(self):
+        modelos_antiguos = [
+            SimpleNamespace(
+                feature_names_in_=(*FEATURES, "clima", "urgencia"),
+                classes_=("van_2p", "camion_3_5t_3p", "camion_5t_4p", "torton_6p"),
+            ),
+            SimpleNamespace(
+                feature_names_in_=FEATURES,
+                classes_=(
+                    "pickup_2p",
+                    "van_2p",
+                    "camion_3_5t_3p",
+                    "camion_5t_4p",
+                    "torton_6p",
+                ),
+            ),
+        ]
+        for modelo in modelos_antiguos:
+            with self.subTest(columnas=modelo.feature_names_in_, clases=modelo.classes_):
+                with (
+                    patch.object(recommender, "_modelo", None),
+                    patch("mudanzas_api.recommender.joblib.load", return_value=modelo),
+                    self.assertRaises(ModeloNoDisponibleError),
+                ):
+                    recommender._cargar_modelo()
 
 
 class RutaApiTests(TestCase):
@@ -258,6 +380,10 @@ class AsistenteApiTests(TestCase):
             servicio=servicio,
             entrada=ENTRADA_VALIDADA,
             recomendacion=recomendacion,
+            cotizacion={
+                "total_mxn": 1234.5,
+                "desglose": {"base_unidad_cuadrilla": 1234.5},
+            },
         )
 
         response = self.post_mensaje(f"¿Dónde está mi mudanza {solicitud.folio}?")
@@ -266,14 +392,15 @@ class AsistenteApiTests(TestCase):
         self.assertEqual(response.json()["intencion"], "rastreo_folio")
         self.assertEqual(response.json()["folio"], solicitud.folio)
         self.assertEqual(response.json()["mudanza"]["servicio"]["clave"], servicio.clave)
-        self.assertIn("ubicación en vivo", response.json()["respuesta"])
+        self.assertIn("está registrada", response.json()["respuesta"])
+        self.assertIn("$1,234.50 MXN", response.json()["respuesta"])
 
     def test_pregunta_por_servicios_usa_el_catalogo(self):
         response = self.post_mensaje("¿Qué vehículos manejan para mudanzas?")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["intencion"], "pregunta_servicio")
-        self.assertEqual(len(response.json()["servicios"]), 5)
+        self.assertEqual(len(response.json()["servicios"]), 4)
 
     def test_cotizacion_guia_hacia_el_recomendador_sin_inventar_precio(self):
         response = self.post_mensaje("Quiero cotizar una mudanza")
@@ -281,7 +408,7 @@ class AsistenteApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["intencion"], "cotizar_mudanza")
         self.assertEqual(response.json()["accion"], "usar_recomendador")
-        self.assertIn("no calcula precios", response.json()["respuesta"])
+        self.assertIn("cotización estimada", response.json()["respuesta"])
 
     def test_mensaje_fuera_de_dominio_se_clasifica_como_no_se(self):
         response = self.post_mensaje("Receta de tacos")
@@ -317,6 +444,52 @@ class AsistenteApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["intencion"], "rastreo_folio")
         self.assertEqual(response.json()["folio"], "MUD-004271")
+
+
+class CotizacionTests(TestCase):
+    def test_calcula_desglose_completo_y_total_en_mxn(self):
+        mudanza = {
+            **ENTRADA_VALIDADA,
+            "volumen_m3": 5.2,
+            "distancia_km": 30,
+            "num_objetos_pesados": 2,
+            "piso_origen": 2,
+            "piso_destino": 1,
+            "elevador_origen": 0,
+            "elevador_destino": 1,
+            "distancia_acarreo_m": 25,
+            "fragil_alto": 1,
+            "requiere_embalaje": 1,
+            "zona": "foranea",
+        }
+
+        cotizacion = calcular_cotizacion(mudanza, "van_2p")
+
+        self.assertEqual(cotizacion, {
+            "total_mxn": 3647.0,
+            "desglose": {
+                "base_unidad_cuadrilla": 800.0,
+                "traslado_km": 600.0,
+                "carga_descarga_volumen": 390.0,
+                "objetos_pesados": 400.0,
+                "pisos_sin_elevador": 360.0,
+                "acarreo_largo": 40.0,
+                "embalaje": 572.0,
+                "manejo_fragil": 350.0,
+                "foraneo_casetas_viaticos": 135.0,
+            },
+        })
+
+    def test_no_cobra_extras_inactivos_y_rechaza_servicios_sin_tarifa(self):
+        cotizacion = calcular_cotizacion(ENTRADA_VALIDADA, "camion_3_5t_3p")
+
+        self.assertEqual(cotizacion["total_mxn"], 2102.0)
+        self.assertEqual(cotizacion["desglose"]["acarreo_largo"], 0.0)
+        self.assertEqual(cotizacion["desglose"]["embalaje"], 0.0)
+        self.assertEqual(cotizacion["desglose"]["manejo_fragil"], 0.0)
+        self.assertEqual(cotizacion["desglose"]["foraneo_casetas_viaticos"], 0.0)
+        with self.assertRaises(ValueError):
+            calcular_cotizacion(ENTRADA_VALIDADA, "pickup_2p")
 
 
 class FolioTests(TestCase):

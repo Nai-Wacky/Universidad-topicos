@@ -63,7 +63,6 @@ def _respuesta_solicitud(mudanza, intencion, folio):
     if intencion == "rastreo_folio":
         respuesta = (
             f"La solicitud {folio} está registrada. El servicio recomendado es {nombre_servicio}. "
-            
         )
     else:
         respuesta = (
@@ -72,6 +71,10 @@ def _respuesta_solicitud(mudanza, intencion, folio):
         )
         if recomendacion["corregido"]:
             respuesta += " Las reglas de viabilidad modificaron la primera opción del modelo."
+
+    cotizacion = mudanza.get("cotizacion")
+    if cotizacion is not None:
+        respuesta += f" La cotización estimada es de ${cotizacion['total_mxn']:,.2f} MXN."
 
     return {
         "intencion": intencion,
@@ -144,11 +147,14 @@ def responder(texto, buscar_mudanza=None, listar_servicios=None):
         return _responder_pregunta_servicio(folio, buscar_mudanza, listar_servicios)
 
     if intencion == "cotizar_mudanza":
+        if folio:
+            mudanza = buscar_mudanza(folio) if buscar_mudanza else None
+            return _respuesta_solicitud(mudanza, intencion, folio)
         return {
             "intencion": intencion,
             "respuesta": (
-                "Puedo recomendar el vehículo y la cuadrilla, pero el sistema aún no calcula "
-                "precios ni disponibilidad. Completa el formulario de mudanza para obtener una recomendación."
+                "Puedo generar una recomendación y una cotización estimada en MXN. "
+                "Completa el formulario de mudanza para calcularla; el precio final debe confirmarse."
             ),
             "folio": folio,
             "accion": "usar_recomendador",

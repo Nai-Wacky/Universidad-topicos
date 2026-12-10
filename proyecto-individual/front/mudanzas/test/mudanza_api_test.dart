@@ -88,6 +88,54 @@ void main() {
     expect(distance, 12.346);
   });
 
+  test('mapea la cotización recibida al crear una mudanza', () async {
+    final datos = {
+      'volumen_m3': 3.2,
+      'peso_total_kg': 420.0,
+      'num_objetos_pesados': 0,
+      'distancia_km': 6.5,
+      'piso_origen': 0,
+      'piso_destino': 1,
+      'elevador_origen': 0,
+      'elevador_destino': 0,
+      'distancia_acarreo_m': 15,
+      'fragil_alto': 0,
+      'requiere_embalaje': 0,
+      'hora_inicio': 10,
+      'tipo_inmueble': 'estudio',
+      'acceso_calle': 'amplia',
+      'zona': 'local',
+      'trafico': 'medio',
+    };
+    final api = MudanzaApi(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/mudanzas/recomendar/');
+        expect(request.method, 'POST');
+        expect(jsonDecode(request.body), datos);
+        return http.Response(
+          jsonEncode({
+            'folio': 'MUD-123456',
+            'entrada': datos,
+            'recomendacion': {'servicio': 'camion_3_5t_3p'},
+            'servicio': {'clave': 'camion_3_5t_3p', 'nombre': 'Camión 3.5 t'},
+            'cotizacion': {
+              'total_mxn': 2102.0,
+              'desglose': {'base_unidad_cuadrilla': 1500.0},
+            },
+          }),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final creada = await api.crearMudanza(datos);
+
+    expect(creada.folio, 'MUD-123456');
+    expect(creada.cotizacion?['total_mxn'], 2102.0);
+    expect(creada.totalCotizacionMxn, 2102.0);
+  });
+
   test('rechaza respuestas sin una distancia válida', () async {
     final api = MudanzaApi(
       client: MockClient(

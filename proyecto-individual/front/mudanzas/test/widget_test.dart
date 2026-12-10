@@ -25,6 +25,7 @@ void main() {
 
     expect(find.text('Mudanzas activas'), findsOneWidget);
     expect(find.text('MUD-123456'), findsOneWidget);
+    expect(find.text('\$1234.50'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Mudanzas activas')).dy, lessThan(50));
     expect(
       tester.getSize(find.byKey(const ValueKey('mudanzas-table'))).width,
@@ -57,6 +58,7 @@ void main() {
 
     expect(find.text('MUD-123456'), findsOneWidget);
     expect(find.text('Recomendación'), findsOneWidget);
+    expect(find.text('\$1234.50 MXN'), findsOneWidget);
     expect(find.byKey(const ValueKey('mudanzas-table')), findsNothing);
   });
 
@@ -79,6 +81,9 @@ void main() {
       tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
       const Color(0xFFFFFFFF),
     );
+    expect(find.text('Cotización estimada (MXN)'), findsOneWidget);
+    expect(find.text('\$1234.50 MXN'), findsOneWidget);
+    expect(find.text('\$800.00 MXN'), findsOneWidget);
   });
 
   testWidgets('la página de vehículos muestra el catálogo del backend', (
@@ -103,9 +108,9 @@ void main() {
     expect(find.text('60'), findsOneWidget);
     expect(find.byKey(const ValueKey('vehicles-table')), findsOneWidget);
 
-    await tester.tap(find.text('Asistente').first);
+    await tester.tap(find.byKey(const ValueKey('assistant-open-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Asistente virtual'), findsOneWidget);
+    expect(find.text('Asistente'), findsOneWidget);
     expect(
       find.textContaining('Puedo ayudarte a consultar una mudanza'),
       findsOneWidget,
@@ -121,6 +126,13 @@ void main() {
     expect(find.text('¿Qué vehículos hay?'), findsOneWidget);
     expect(find.text('Respuesta para: ¿Qué vehículos hay?'), findsOneWidget);
     expect(api.mensajesAsistente, ['¿Qué vehículos hay?']);
+    await tester.tap(find.byKey(const ValueKey('assistant-close-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('assistant-chat-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-open-button')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('assistant-open-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Respuesta para: ¿Qué vehículos hay?'), findsOneWidget);
   });
 
   testWidgets('la página de vehículos usa tarjetas en pantallas estrechas', (
@@ -237,6 +249,38 @@ void main() {
     expect(find.text('Peso: 10.0 kg'), findsOneWidget);
     expect(find.text('Eliminar'), findsOneWidget);
   });
+
+  testWidgets('usa las categorías actuales del modelo', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: MudanzasShell(api: FakeMudanzaApi(const []))),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva mudanza'));
+    await tester.pumpAndSettle();
+
+    final zona = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('zone-dropdown')),
+    );
+    expect(zona.initialValue, 'local');
+    expect(find.text('Clima'), findsNothing);
+    expect(find.text('Urgencia'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('zone-dropdown')));
+    await tester.pumpAndSettle();
+    expect(find.text('Local'), findsWidgets);
+    expect(find.text('Foránea'), findsOneWidget);
+    await tester.tap(find.text('Foránea').last);
+    await tester.pumpAndSettle();
+
+    final zonaActualizada = tester.widget<DropdownButtonFormField<String>>(
+      find.byKey(const ValueKey('zone-dropdown')),
+    );
+    expect(zonaActualizada.initialValue, 'foranea');
+  });
 }
 
 class FakeMudanzaApi extends MudanzaApi {
@@ -282,4 +326,8 @@ Mudanza _mudanza(String folio) => Mudanza(
     'ranking': [],
   },
   servicio: const {'clave': 'van_2p', 'nombre': 'Van + 2 personas'},
+  cotizacion: const {
+    'total_mxn': 1234.5,
+    'desglose': {'base_unidad_cuadrilla': 800.0},
+  },
 );

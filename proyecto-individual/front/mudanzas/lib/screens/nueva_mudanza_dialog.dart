@@ -25,9 +25,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
 
   String _tipoInmueble = 'estudio';
   String _acceso = 'angosta';
-  String _zona = 'centro';
-  String _clima = 'despejado';
-  String _urgencia = 'programada';
+  String _zona = 'local';
   String _trafico = 'medio';
   int _pisoOrigen = 1;
   int _pisoDestino = 1;
@@ -189,8 +187,6 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
       'tipo_inmueble': _tipoInmueble,
       'acceso_calle': _acceso,
       'zona': _zona,
-      'clima': _clima,
-      'urgencia': _urgencia,
       'trafico': _trafico,
       'origen': {'lat': _origen!.latitude, 'lng': _origen!.longitude},
       'destino': {'lat': _destino!.latitude, 'lng': _destino!.longitude},
@@ -301,8 +297,6 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
                     _camposPisosYAcceso(),
                     const SizedBox(height: 12),
                     _camposInmueble(),
-                    const SizedBox(height: 12),
-                    _camposOperacion(),
                     const SizedBox(height: 20),
                     _mapaRutas(),
                     if (_errorGuardado != null) ...[
@@ -514,7 +508,9 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
   Widget _camposInmueble() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final fieldWidth = (constraints.maxWidth - 24) / 3;
+        final columnas = constraints.maxWidth < 760 ? 2 : 4;
+        final fieldWidth =
+            (constraints.maxWidth - (columnas - 1) * 12) / columnas;
         return Wrap(
           spacing: 12,
           runSpacing: 10,
@@ -550,43 +546,10 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
               child: _dropdown<String>(
                 'Zona del destino',
                 _zona,
-                const ['centro', 'residencial', 'periferia', 'foranea'],
+                const ['local', 'foranea'],
                 _etiquetaCategoria,
                 (value) => setState(() => _zona = value),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _camposOperacion() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fieldWidth = (constraints.maxWidth - 24) / 3;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            SizedBox(
-              width: fieldWidth,
-              child: _dropdown<String>(
-                'Clima',
-                _clima,
-                const ['despejado', 'lluvia'],
-                _etiquetaCategoria,
-                (value) => setState(() => _clima = value),
-              ),
-            ),
-            SizedBox(
-              width: fieldWidth,
-              child: _dropdown<String>(
-                'Urgencia',
-                _urgencia,
-                const ['programada', 'express', 'mismo_dia'],
-                _etiquetaCategoria,
-                (value) => setState(() => _urgencia = value),
+                key: const ValueKey('zone-dropdown'),
               ),
             ),
             SizedBox(
@@ -768,6 +731,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
                 _peso,
                 decimal: true,
                 key: const ValueKey('package-weight'),
+                validar: (_) => null,
               ),
             ),
             SizedBox(
@@ -777,6 +741,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
                 _largo,
                 decimal: true,
                 key: const ValueKey('package-length'),
+                validar: (_) => null,
               ),
             ),
             SizedBox(
@@ -786,6 +751,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
                 _alto,
                 decimal: true,
                 key: const ValueKey('package-height'),
+                validar: (_) => null,
               ),
             ),
             SizedBox(
@@ -795,6 +761,7 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
                 _ancho,
                 decimal: true,
                 key: const ValueKey('package-width'),
+                validar: (_) => null,
               ),
             ),
           ],
@@ -879,14 +846,16 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
     T valor,
     List<T> opciones,
     String Function(T) nombre,
-    ValueChanged<T> cambiar,
-  ) {
+    ValueChanged<T> cambiar, {
+    Key? key,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(etiqueta, style: _etiqueta),
         const SizedBox(height: 5),
         DropdownButtonFormField<T>(
+          key: key,
           initialValue: valor,
           isExpanded: true,
           style: const TextStyle(fontSize: 16),
@@ -926,15 +895,8 @@ class _NuevaMudanzaDialogState extends State<NuevaMudanzaDialog> {
       'amplia': 'Amplia',
       'angosta': 'Angosta',
       'privada_restringida': 'Privada restringida',
-      'centro': 'Centro',
-      'residencial': 'Residencial',
-      'periferia': 'Periferia',
+      'local': 'Local',
       'foranea': 'Foránea',
-      'despejado': 'Despejado',
-      'lluvia': 'Lluvia',
-      'programada': 'Programada',
-      'express': 'Express',
-      'mismo_dia': 'Mismo día',
       'bajo': 'Bajo',
       'medio': 'Medio',
       'alto': 'Alto',

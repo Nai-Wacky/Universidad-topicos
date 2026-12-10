@@ -64,13 +64,13 @@ class MudanzasShell extends StatefulWidget {
 
 class _MudanzasShellState extends State<MudanzasShell> {
   int _pagina = 0;
+  bool _asistenteAbierto = false;
 
-  static const _titulos = ['Mudanzas', 'Vehículos', 'Asistente'];
+  static const _titulos = ['Mudanzas', 'Vehículos'];
 
   Widget _contenido() {
     if (_pagina == 0) return MudanzasScreen(api: widget.api);
     if (_pagina == 1) return VehiculosScreen(api: widget.api);
-    if (_pagina == 2) return AsistenteScreen(api: widget.api);
     return Center(
       child: Text(
         _titulos[_pagina],
@@ -94,18 +94,77 @@ class _MudanzasShellState extends State<MudanzasShell> {
     );
   }
 
+  Widget _contenidoConAsistente(Widget contenido, BoxConstraints constraints) {
+    final chatWidth = constraints.maxWidth >= 440
+        ? 390.0
+        : constraints.maxWidth - 32;
+    final chatHeight = constraints.maxHeight >= 620
+        ? 586.0
+        : constraints.maxHeight - 32;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        contenido,
+        Positioned(
+          right: 16,
+          bottom: 16,
+          child: Visibility(
+            visible: _asistenteAbierto,
+            maintainState: true,
+            child: SizedBox(
+              key: const ValueKey('assistant-chat-panel'),
+              width: chatWidth,
+              height: chatHeight,
+              child: Material(
+                elevation: 12,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: AsistenteScreen(
+                  api: widget.api,
+                  onClose: () => setState(() => _asistenteAbierto = false),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (!_asistenteAbierto)
+          Positioned(
+            right: 24,
+            bottom: 24,
+            child: FloatingActionButton.extended(
+              key: const ValueKey('assistant-open-button'),
+              onPressed: () => setState(() => _asistenteAbierto = true),
+              backgroundColor: const Color(0xFF2855AA),
+              foregroundColor: Colors.white,
+              elevation: 6,
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text(
+                'Asistente',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 760) {
           return Scaffold(
-            body: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _menu(compacto: false, cerrar: () {}),
-                Expanded(child: _contenido()),
-              ],
+            body: _contenidoConAsistente(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _menu(compacto: false, cerrar: () {}),
+                  Expanded(child: _contenido()),
+                ],
+              ),
+              constraints,
             ),
           );
         }
@@ -123,7 +182,10 @@ class _MudanzasShellState extends State<MudanzasShell> {
             width: 290,
             child: _menu(compacto: true, cerrar: () => Navigator.pop(context)),
           ),
-          body: _contenido(),
+          body: LayoutBuilder(
+            builder: (context, bodyConstraints) =>
+                _contenidoConAsistente(_contenido(), bodyConstraints),
+          ),
         );
       },
     );
@@ -144,7 +206,6 @@ class _MenuLateral extends StatelessWidget {
   static const _items = [
     (Icons.inventory_2_outlined, 'Mudanzas'),
     (Icons.local_shipping_outlined, 'Vehículos'),
-    (Icons.chat_bubble_outline, 'Asistente'),
   ];
 
   @override

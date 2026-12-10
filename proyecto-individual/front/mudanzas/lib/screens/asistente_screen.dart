@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import '../services/mudanza_api.dart';
 
 class AsistenteScreen extends StatefulWidget {
-  const AsistenteScreen({super.key, required this.api});
+  const AsistenteScreen({
+    super.key,
+    required this.api,
+    required this.onClose,
+  });
 
   final MudanzaApi api;
+  final VoidCallback onClose;
 
   @override
   State<AsistenteScreen> createState() => _AsistenteScreenState();
@@ -87,80 +92,104 @@ class _AsistenteScreenState extends State<AsistenteScreen> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(28, 28, 28, 16),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFE6EAF3))),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          height: 60,
+          padding: const EdgeInsets.only(left: 16, right: 8),
+          decoration: const BoxDecoration(color: Color(0xFF2855AA)),
+          child: Row(
             children: [
-              Text(
-                'Asistente virtual',
-                style: TextStyle(
-                  color: Color(0xFF1D294F),
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.6,
+              const Expanded(
+                child: Text(
+                  'Asistente',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              SizedBox(height: 4),
-              Text(
-                'Pregunta sobre tu mudanza',
-                style: TextStyle(color: Color(0xFF7C87A3), fontSize: 13),
+              IconButton(
+                key: const ValueKey('assistant-close-button'),
+                tooltip: 'Cerrar asistente',
+                onPressed: widget.onClose,
+                color: Colors.white,
+                icon: const Icon(Icons.close),
               ),
             ],
           ),
         ),
         Expanded(
-          child: ListView.separated(
-            controller: _scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-            itemCount: _mensajes.length + (_enviando ? 1 : 0),
-            separatorBuilder: (context, index) => const SizedBox(height: 22),
-            itemBuilder: (context, index) {
-              if (_enviando && index == _mensajes.length) {
-                return const _IndicadorEscritura();
-              }
-              return _BurbujaChat(mensaje: _mensajes[index]);
-            },
+          child: ColoredBox(
+            color: const Color(0xFFF7F7F7),
+            child: ListView.separated(
+              key: const ValueKey('assistant-message-list'),
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+              itemCount: _mensajes.length + (_enviando ? 1 : 0),
+              separatorBuilder: (context, index) => const SizedBox(height: 20),
+              itemBuilder: (context, index) {
+                if (_enviando && index == _mensajes.length) {
+                  return const _IndicadorEscritura();
+                }
+                return _BurbujaChat(mensaje: _mensajes[index]);
+              },
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
-          child: TextField(
-            key: const ValueKey('assistant-message-input'),
-            controller: _mensajeController,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (_) => _enviarMensaje(),
-            decoration: InputDecoration(
-              hintText: 'Escribe un mensaje',
-              hintStyle: const TextStyle(color: Color(0xFF9BA6BD)),
-              contentPadding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
-              suffixIcon: Padding(
-                padding: const EdgeInsets.all(4),
-                child: IconButton.filled(
-                  key: const ValueKey('assistant-send-button'),
-                  tooltip: 'Enviar mensaje',
-                  onPressed: _enviando ? null : _enviarMensaje,
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFF2D73D5),
-                    foregroundColor: Colors.white,
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: Color(0xFFD8E0F2))),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('assistant-message-input'),
+                  controller: _mensajeController,
+                  minLines: 1,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _enviarMensaje(),
+                  decoration: InputDecoration(
+                    hintText: 'Escribe tu pregunta...',
+                    hintStyle: const TextStyle(color: Color(0xFF687895)),
+                    contentPadding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFFD8E0F2)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFFD8E0F2)),
+                    ),
                   ),
-                  icon: _enviando
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send_outlined, size: 20),
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              IconButton.filled(
+                key: const ValueKey('assistant-send-button'),
+                tooltip: 'Enviar mensaje',
+                onPressed: _enviando ? null : _enviarMensaje,
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xFF2D73D5),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(42, 42),
+                ),
+                icon: _enviando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.send_outlined, size: 20),
+              ),
+            ],
           ),
         ),
       ],
@@ -192,18 +221,19 @@ class _BurbujaChat extends StatelessWidget {
         ? const Color(0xFFFFEFED)
         : esUsuario
         ? const Color(0xFF2D69C8)
-        : const Color(0xFFDDEEFF);
+        : Colors.white;
 
     return Align(
       alignment: esUsuario ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.62,
-        ),
+      constraints: const BoxConstraints(maxWidth: 320),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(12),
+          border: esUsuario || mensaje.esError
+              ? null
+              : Border.all(color: const Color(0xFFD8E0F2)),
         ),
         child: Text(
           mensaje.texto,
@@ -212,7 +242,7 @@ class _BurbujaChat extends StatelessWidget {
                 ? const Color(0xFF87362F)
                 : esUsuario
                 ? Colors.white
-                : const Color(0xFF253252),
+                : const Color(0xFF202124),
             fontSize: 15,
           ),
         ),
@@ -230,7 +260,7 @@ class _IndicadorEscritura extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Color(0xFFDDEEFF),
+          color: Colors.white,
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
         child: Padding(
