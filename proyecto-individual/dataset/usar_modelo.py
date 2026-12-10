@@ -24,7 +24,6 @@ def cargar_modelo(ruta):
 # Límites operativos que ningún modelo puede saltarse. El modelo aprende de ejemplos
 # y a veces se equivoca; estas reglas vienen del negocio y no se negocian.
 CUADRILLA = {
-    "pickup_2p": 2,
     "van_2p": 2,
     "camion_3_5t_3p": 3,
     "camion_5t_4p": 4,
@@ -32,9 +31,8 @@ CUADRILLA = {
 }
 
 LIMITES = {
-    "pickup_2p": {"volumen_m3": 4.5, "peso_total_kg": 800, "distancia_km": 60},
-    "van_2p": {"volumen_m3": 10.0, "peso_total_kg": 1300, "distancia_km": 150},
-    "camion_3_5t_3p": {"volumen_m3": 22.0, "peso_total_kg": 3500, "distancia_km": 600},
+    "van_2p": {"volumen_m3": 11.0, "peso_total_kg": 1500, "distancia_km": 150},
+    "camion_3_5t_3p": {"volumen_m3": 20.0, "peso_total_kg": 3500, "distancia_km": 600},
     "camion_5t_4p": {"volumen_m3": 38.0, "peso_total_kg": 5000, "distancia_km": 600},
     "torton_6p": {"volumen_m3": 65.0, "peso_total_kg": 12000, "distancia_km": 600},
 }
@@ -50,9 +48,6 @@ def es_posible(servicio, m):
     if m["acceso_calle"] == "angosta" and servicio in ("camion_5t_4p", "torton_6p"):
         return False
     if m["acceso_calle"] == "privada_restringida" and servicio == "torton_6p":
-        return False
-
-    if servicio == "pickup_2p" and (m["clima"] == "lluvia" or m["fragil_alto"] == 1):
         return False
 
     cargadores = CUADRILLA[servicio]
@@ -92,37 +87,29 @@ def recomendar_servicio(mudanza, modelo):
 
 
 EJEMPLOS = {
-    "Estudio chico en planta baja, calle angosta, día despejado": {
-        "volumen_m3": 3.2, "peso_total_kg": 420.0, "num_objetos_pesados": 0,
-        "distancia_km": 6.5, "piso_origen": 0, "piso_destino": 1,
+    "Estudio chico en planta baja, calle angosta, traslado local": {
+        "volumen_m3": 5.5, "peso_total_kg": 720.0, "num_objetos_pesados": 1,
+        "distancia_km": 8.0, "piso_origen": 0, "piso_destino": 1,
         "elevador_origen": 0, "elevador_destino": 0, "distancia_acarreo_m": 15,
         "fragil_alto": 0, "requiere_embalaje": 0, "hora_inicio": 10,
-        "tipo_inmueble": "estudio", "acceso_calle": "angosta", "zona": "centro",
-        "clima": "despejado", "urgencia": "programada", "trafico": "medio",
-    },
-    "Flete chico con cristalería y lluvia": {
-        "volumen_m3": 4.0, "peso_total_kg": 550.0, "num_objetos_pesados": 1,
-        "distancia_km": 12.0, "piso_origen": 1, "piso_destino": 2,
-        "elevador_origen": 0, "elevador_destino": 0, "distancia_acarreo_m": 25,
-        "fragil_alto": 1, "requiere_embalaje": 1, "hora_inicio": 17,
-        "tipo_inmueble": "estudio", "acceso_calle": "amplia", "zona": "residencial",
-        "clima": "lluvia", "urgencia": "express", "trafico": "alto",
+        "tipo_inmueble": "estudio", "acceso_calle": "angosta", "zona": "local",
+        "trafico": "medio",
     },
     "Departamento de 2 recámaras en piso 4 sin elevador y 3 muebles pesados": {
         "volumen_m3": 16.5, "peso_total_kg": 2400.0, "num_objetos_pesados": 3,
         "distancia_km": 14.0, "piso_origen": 4, "piso_destino": 1,
         "elevador_origen": 0, "elevador_destino": 0, "distancia_acarreo_m": 35,
         "fragil_alto": 1, "requiere_embalaje": 1, "hora_inicio": 9,
-        "tipo_inmueble": "departamento", "acceso_calle": "amplia", "zona": "residencial",
-        "clima": "despejado", "urgencia": "programada", "trafico": "medio",
+        "tipo_inmueble": "departamento", "acceso_calle": "amplia", "zona": "local",
+        "trafico": "medio",
     },
     "Casa mediana (3 recámaras) con refrigerador, lavadora, sala y piano": {
         "volumen_m3": 29.0, "peso_total_kg": 4100.0, "num_objetos_pesados": 5,
         "distancia_km": 22.0, "piso_origen": 0, "piso_destino": 0,
         "elevador_origen": 0, "elevador_destino": 0, "distancia_acarreo_m": 20,
         "fragil_alto": 1, "requiere_embalaje": 1, "hora_inicio": 8,
-        "tipo_inmueble": "casa_chica", "acceso_calle": "amplia", "zona": "periferia",
-        "clima": "despejado", "urgencia": "mismo_dia", "trafico": "medio",
+        "tipo_inmueble": "casa_chica", "acceso_calle": "amplia", "zona": "local",
+        "trafico": "medio",
     },
     "Residencia grande / oficina con mudanza foránea de 250 km": {
         "volumen_m3": 52.0, "peso_total_kg": 8200.0, "num_objetos_pesados": 8,
@@ -130,7 +117,7 @@ EJEMPLOS = {
         "elevador_origen": 0, "elevador_destino": 1, "distancia_acarreo_m": 25,
         "fragil_alto": 1, "requiere_embalaje": 1, "hora_inicio": 7,
         "tipo_inmueble": "casa_grande", "acceso_calle": "amplia", "zona": "foranea",
-        "clima": "despejado", "urgencia": "programada", "trafico": "bajo",
+        "trafico": "bajo",
     },
 }
 

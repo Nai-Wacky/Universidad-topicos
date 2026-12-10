@@ -32,7 +32,7 @@ NUMERICAS = [
     "requiere_embalaje",
     "hora_inicio",
 ]
-CATEGORICAS = ["tipo_inmueble", "acceso_calle", "zona", "clima", "urgencia", "trafico"]
+CATEGORICAS = ["tipo_inmueble", "acceso_calle", "zona", "trafico"]
 OBJETIVO = "servicio_recomendado"
 
 
@@ -66,7 +66,10 @@ def main():
     modelo = Pipeline([
         ("preparacion", preparacion),
         ("arbol", DecisionTreeClassifier(
-            max_depth=args.profundidad, min_samples_leaf=5, random_state=42
+            max_depth=args.profundidad,
+            min_samples_leaf=5,
+            class_weight="balanced",
+            random_state=42,
         )),
     ])
 
@@ -85,36 +88,35 @@ def main():
         index=etiquetas, columns=etiquetas,
     ), end="\n\n")
 
-    # 7. Ver las primeras reglas que aprendió el árbol. Solo se puede con un
-    #    árbol: si lo cambian por un Random Forest, este paso se salta.
+    # 7. Ver las primeras reglas e importancia de campos que aprendió el árbol.
     if isinstance(modelo.named_steps["arbol"], DecisionTreeClassifier):
         nombres = list(modelo.named_steps["preparacion"].get_feature_names_out())
         nombres = [n.split("__", 1)[1] for n in nombres]
         print("Primeros niveles del árbol:")
         print(export_text(modelo.named_steps["arbol"], feature_names=nombres, max_depth=3))
 
-    importancias = modelo.named_steps["arbol"].feature_importances_
-    ranking = (
-        pd.DataFrame({"campo": nombres, "importancia": importancias})
-        .sort_values("importancia", ascending=False)
-    )
-    print("Top 10 campos más críticos para el árbol:")
-    print(ranking.head(10).to_string(index=False))
+        importancias = modelo.named_steps["arbol"].feature_importances_
+        ranking = (
+            pd.DataFrame({"campo": nombres, "importancia": importancias})
+            .sort_values("importancia", ascending=False)
+        )
+        print("Top 10 campos más críticos para el árbol:")
+        print(ranking.head(10).to_string(index=False), end="\n\n")
 
-    def columna_original(nombre):
-        for col in NUMERICAS + CATEGORICAS:
-            if nombre == col or nombre.startswith(col + "_"):
-                return col
-        return nombre
+        def columna_original(nombre):
+            for col in NUMERICAS + CATEGORICAS:
+                if nombre == col or nombre.startswith(col + "_"):
+                    return col
+            return nombre
 
-    ranking["columna_original"] = ranking["campo"].map(columna_original)
-    resumen = (
-        ranking.groupby("columna_original", as_index=False)["importancia"]
-        .sum()
-        .sort_values("importancia", ascending=False)
-    )
-    print("\nImportancia total por campo original:")
-    print(resumen.to_string(index=False))
+        ranking["columna_original"] = ranking["campo"].map(columna_original)
+        resumen = (
+            ranking.groupby("columna_original", as_index=False)["importancia"]
+            .sum()
+            .sort_values("importancia", ascending=False)
+        )
+        print("Importancia total por campo original:")
+        print(resumen.to_string(index=False), end="\n\n")
 
     # 8. Guardar el modelo entrenado en un archivo. Cualquier programa puede
     #    cargarlo después con joblib.load, sin volver a entrenar.

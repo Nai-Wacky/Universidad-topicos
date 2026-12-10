@@ -1,9 +1,9 @@
 """Genera un dataset sintético de mudanzas con el vehículo y cuadrilla recomendados.
 
-Cada fila representa una solicitud de mudanza. La etiqueta (servicio_recomendado)
-combina el tipo de vehículo de carga y el tamaño de la cuadrilla, y se calcula
-con reglas duras de factibilidad (capacidad, acceso vial, clima y seguridad) y
-una función de costo/esfuerzo con ruido controlado.
+Cada fila representa una solicitud de mudanza agendada. La etiqueta
+(servicio_recomendado) combina el tipo de vehículo de carga cerrado y el tamaño
+de la cuadrilla, y se calcula con reglas duras de factibilidad (capacidad,
+acceso vial, distancia y seguridad) y una función de costo/esfuerzo con ruido.
 
 Uso:
     python generar_dataset.py
@@ -16,7 +16,6 @@ import csv
 import random
 
 SERVICIOS = (
-    "pickup_2p",
     "van_2p",
     "camion_3_5t_3p",
     "camion_5t_4p",
@@ -24,7 +23,6 @@ SERVICIOS = (
 )
 
 CUADRILLA = {
-    "pickup_2p": 2,
     "van_2p": 2,
     "camion_3_5t_3p": 3,
     "camion_5t_4p": 4,
@@ -32,15 +30,13 @@ CUADRILLA = {
 }
 
 LIMITES = {
-    "pickup_2p": {"volumen_m3": 4.5, "peso_total_kg": 800, "distancia_km": 60},
-    "van_2p": {"volumen_m3": 10.0, "peso_total_kg": 1300, "distancia_km": 150},
-    "camion_3_5t_3p": {"volumen_m3": 22.0, "peso_total_kg": 3500, "distancia_km": 600},
+    "van_2p": {"volumen_m3": 11.0, "peso_total_kg": 1500, "distancia_km": 150},
+    "camion_3_5t_3p": {"volumen_m3": 20.0, "peso_total_kg": 3500, "distancia_km": 600},
     "camion_5t_4p": {"volumen_m3": 38.0, "peso_total_kg": 5000, "distancia_km": 600},
     "torton_6p": {"volumen_m3": 65.0, "peso_total_kg": 12000, "distancia_km": 600},
 }
 
 VELOCIDAD_KMH = {
-    "pickup_2p": 42,
     "van_2p": 40,
     "camion_3_5t_3p": 34,
     "camion_5t_4p": 30,
@@ -48,7 +44,6 @@ VELOCIDAD_KMH = {
 }
 
 PREPARACION_MIN = {
-    "pickup_2p": 15,
     "van_2p": 20,
     "camion_3_5t_3p": 30,
     "camion_5t_4p": 40,
@@ -56,7 +51,6 @@ PREPARACION_MIN = {
 }
 
 COSTO_BASE = {
-    "pickup_2p": 450,
     "van_2p": 650,
     "camion_3_5t_3p": 1300,
     "camion_5t_4p": 2100,
@@ -64,7 +58,6 @@ COSTO_BASE = {
 }
 
 COSTO_KM = {
-    "pickup_2p": 14,
     "van_2p": 18,
     "camion_3_5t_3p": 26,
     "camion_5t_4p": 34,
@@ -72,36 +65,30 @@ COSTO_KM = {
 }
 
 TARIFA_MIN_CARGADOR = 2.5
-
-# Cuánto pesa cada minuto total (carga + traslado + descarga) según la urgencia.
-PESO_TIEMPO = {"programada": 1.5, "express": 4.0, "mismo_dia": 8.0}
+PESO_MINUTO = 1.8
 
 TIPOS_INMUEBLE = (
-    ("estudio", 0.32),
-    ("departamento", 0.18),
-    ("casa_chica", 0.14),
-    ("casa_grande", 0.22),
+    ("estudio", 0.24),
+    ("departamento", 0.24),
+    ("casa_chica", 0.18),
+    ("casa_grande", 0.20),
     ("oficina", 0.14),
 )
 
 VOLUMEN_POR_INMUEBLE = {
-    "estudio": (1.0, 6.5),
-    "departamento": (6.0, 18.0),
+    "estudio": (2.0, 9.5),
+    "departamento": (7.0, 20.0),
     "casa_chica": (16.0, 34.0),
     "casa_grande": (26.0, 60.0),
     "oficina": (20.0, 58.0),
 }
 
-ZONAS = (("centro", 0.25), ("residencial", 0.40), ("periferia", 0.23), ("foranea", 0.12))
+ZONAS = (("local", 0.78), ("foranea", 0.22))
 DISTANCIA_POR_ZONA = {
-    "centro": (1.0, 12.0),
-    "residencial": (3.0, 25.0),
-    "periferia": (10.0, 55.0),
-    "foranea": (60.0, 400.0),
+    "local": (1.0, 50.0),
+    "foranea": (55.0, 400.0),
 }
 
-CLIMAS = (("despejado", 0.80), ("lluvia", 0.20))
-URGENCIAS = (("programada", 0.60), ("express", 0.28), ("mismo_dia", 0.12))
 HORAS_PICO = {7, 8, 9, 13, 14, 15, 18, 19}
 
 COLUMNAS = [
@@ -121,8 +108,6 @@ COLUMNAS = [
     "tipo_inmueble",
     "acceso_calle",
     "zona",
-    "clima",
-    "urgencia",
     "trafico",
     "servicio_recomendado",
 ]
@@ -131,7 +116,6 @@ COLUMNAS_CON_FALTANTES = [
     "volumen_m3",
     "peso_total_kg",
     "distancia_acarreo_m",
-    "clima",
     "trafico",
 ]
 
@@ -149,19 +133,19 @@ def generar_mudanza(rng):
     distancia_km = rng.triangular(d_min, d_max, d_min + (d_max - d_min) * 0.30)
 
     if tipo_inmueble in ("casa_grande", "oficina"):
-        acceso_calle = elegir(rng, (("amplia", 0.72), ("privada_restringida", 0.28)))
-    elif zona == "centro":
-        acceso_calle = elegir(rng, (("amplia", 0.35), ("angosta", 0.50), ("privada_restringida", 0.15)))
+        acceso_calle = elegir(rng, (("amplia", 0.75), ("privada_restringida", 0.25)))
+    elif zona == "local":
+        acceso_calle = elegir(rng, (("amplia", 0.60), ("angosta", 0.22), ("privada_restringida", 0.18)))
     else:
-        acceso_calle = elegir(rng, (("amplia", 0.55), ("angosta", 0.25), ("privada_restringida", 0.20)))
+        acceso_calle = elegir(rng, (("amplia", 0.75), ("angosta", 0.10), ("privada_restringida", 0.15)))
 
     v_min, v_max = VOLUMEN_POR_INMUEBLE[tipo_inmueble]
     volumen_m3 = rng.triangular(v_min, v_max, v_min + (v_max - v_min) * 0.40)
     if acceso_calle == "angosta":
-        volumen_m3 = min(volumen_m3, 21.0)
+        volumen_m3 = min(volumen_m3, 19.5)
 
-    densidad = rng.uniform(110, 190)
-    peso_total_kg = min(max(volumen_m3 * densidad, 120.0), 11500.0)
+    densidad = rng.uniform(110, 185)
+    peso_total_kg = min(max(volumen_m3 * densidad, 150.0), 11500.0)
     if acceso_calle == "angosta":
         peso_total_kg = min(peso_total_kg, 3400.0)
 
@@ -185,10 +169,12 @@ def generar_mudanza(rng):
         weights=[3, 7, 10, 12, 11, 9, 8, 7, 7, 7, 6, 5, 4, 2, 2],
     )[0]
 
-    if hora_inicio in HORAS_PICO or zona == "centro":
+    if zona == "local" and hora_inicio in HORAS_PICO:
         trafico = elegir(rng, (("bajo", 0.12), ("medio", 0.38), ("alto", 0.50)))
+    elif zona == "local":
+        trafico = elegir(rng, (("bajo", 0.45), ("medio", 0.38), ("alto", 0.17)))
     else:
-        trafico = elegir(rng, (("bajo", 0.48), ("medio", 0.37), ("alto", 0.15)))
+        trafico = elegir(rng, (("bajo", 0.65), ("medio", 0.25), ("alto", 0.10)))
 
     return {
         "volumen_m3": round(volumen_m3, 2),
@@ -206,8 +192,6 @@ def generar_mudanza(rng):
         "tipo_inmueble": tipo_inmueble,
         "acceso_calle": acceso_calle,
         "zona": zona,
-        "clima": elegir(rng, CLIMAS),
-        "urgencia": elegir(rng, URGENCIAS),
         "trafico": trafico,
     }
 
@@ -222,9 +206,6 @@ def es_posible(servicio, m):
     if m["acceso_calle"] == "angosta" and servicio in ("camion_5t_4p", "torton_6p"):
         return False
     if m["acceso_calle"] == "privada_restringida" and servicio == "torton_6p":
-        return False
-
-    if servicio == "pickup_2p" and (m["clima"] == "lluvia" or m["fragil_alto"] == 1):
         return False
 
     cargadores = CUADRILLA[servicio]
@@ -242,15 +223,15 @@ def es_posible(servicio, m):
 
 
 def puntaje(servicio, m, rng):
-    """Costo total estimado: vehículo + cuadrilla + tiempo ponderado + riesgos. Menor es mejor."""
+    """Costo total estimado: vehículo + cuadrilla + tiempo + riesgos. Menor es mejor."""
     cargadores = CUADRILLA[servicio]
     velocidad = VELOCIDAD_KMH[servicio]
 
     factor_trafico = {"bajo": 1.0, "medio": 0.82, "alto": 0.62}[m["trafico"]]
     velocidad *= factor_trafico
 
-    if m["zona"] == "centro" and servicio in ("camion_5t_4p", "torton_6p"):
-        velocidad *= 0.80
+    if m["zona"] == "local" and servicio in ("camion_5t_4p", "torton_6p"):
+        velocidad *= 0.85
     elif m["zona"] == "foranea":
         velocidad *= 1.35
 
@@ -264,6 +245,7 @@ def puntaje(servicio, m, rng):
         + pisos_sin_elevador * 18.0
         + m["distancia_acarreo_m"] * 1.4
         + m["requiere_embalaje"] * (m["volumen_m3"] * 7.0)
+        + m["fragil_alto"] * 20.0
     )
     tiempo_maniobra_min = esfuerzo_min / cargadores
     tiempo_traslado_min = (m["distancia_km"] / velocidad) * 60.0
@@ -273,17 +255,16 @@ def puntaje(servicio, m, rng):
     costo_cuadrilla = cargadores * TARIFA_MIN_CARGADOR * tiempo_maniobra_min
 
     penalizacion = 0.0
-    # Sobrecarga física para cuadrilla de 2 personas.
     if cargadores == 2 and (pisos_sin_elevador >= 2 or m["distancia_acarreo_m"] > 50 or m["num_objetos_pesados"] == 2):
         penalizacion += 650.0
-    # Subutilización de camiones grandes en mudanzas muy pequeñas.
+    if m["fragil_alto"] == 1 and cargadores == 2:
+        penalizacion += 250.0
+
     uso_capacidad = m["volumen_m3"] / LIMITES[servicio]["volumen_m3"]
     if servicio in ("camion_5t_4p", "torton_6p") and uso_capacidad < 0.25:
         penalizacion += 700.0
-    if m["clima"] == "lluvia" and servicio == "van_2p":
-        penalizacion += 50.0
 
-    total = costo_vehiculo + costo_cuadrilla + PESO_TIEMPO[m["urgencia"]] * tiempo_total_min + penalizacion
+    total = costo_vehiculo + costo_cuadrilla + PESO_MINUTO * tiempo_total_min + penalizacion
     return total * rng.gauss(1.0, 0.08)
 
 
