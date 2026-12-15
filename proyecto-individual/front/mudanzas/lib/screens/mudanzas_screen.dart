@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../models/mudanza.dart';
 import '../services/mudanza_api.dart';
-import 'mudanza_detail_dialog.dart';
 import 'nueva_mudanza_dialog.dart';
 
 class MudanzasScreen extends StatefulWidget {
-  const MudanzasScreen({super.key, required this.api});
+  const MudanzasScreen({
+    super.key,
+    required this.api,
+    required this.onOpenDetail,
+  });
 
   final MudanzaApi api;
+  final ValueChanged<Mudanza> onOpenDetail;
 
   @override
   State<MudanzasScreen> createState() => _MudanzasScreenState();
@@ -69,20 +73,7 @@ class _MudanzasScreenState extends State<MudanzasScreen> {
 
     await _cargarMudanzas();
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.check_circle_outline, color: Color(0xFF2855AA), size: 38),
-        title: const Text('Mudanza registrada'),
-        content: _ResultadoMudanza(creada: creada),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Aceptar'),
-          ),
-        ],
-      ),
-    );
+    widget.onOpenDetail(creada);
   }
 
   @override
@@ -198,7 +189,7 @@ class _MudanzasScreenState extends State<MudanzasScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _TarjetaMudanza(
                     mudanza: mudanza,
-                    onTap: () => _abrirDetalle(context, mudanza),
+                    onTap: () => widget.onOpenDetail(mudanza),
                   ),
                 ),
             ],
@@ -229,7 +220,7 @@ class _MudanzasScreenState extends State<MudanzasScreen> {
               for (final mudanza in mudanzas)
                 _FilaMudanza(
                   mudanza: mudanza,
-                  onTap: () => _abrirDetalle(context, mudanza),
+                  onTap: () => widget.onOpenDetail(mudanza),
                 ),
             ],
           ),
@@ -238,12 +229,6 @@ class _MudanzasScreenState extends State<MudanzasScreen> {
     );
   }
 
-  void _abrirDetalle(BuildContext context, Mudanza mudanza) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => MudanzaDetailDialog(mudanza: mudanza),
-    );
-  }
 }
 
 class _FilaMudanza extends StatelessWidget {
@@ -433,45 +418,6 @@ class _MensajeLista extends StatelessWidget {
           const SizedBox(height: 6),
           Text(mensaje, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF77819B))),
           if (accion != null) ...[const SizedBox(height: 10), accion!],
-        ],
-      ),
-    );
-  }
-}
-
-class _ResultadoMudanza extends StatelessWidget {
-  const _ResultadoMudanza({required this.creada});
-
-  final Mudanza creada;
-
-  @override
-  Widget build(BuildContext context) {
-    final servicio = creada.servicio['nombre']?.toString() ?? 'Servicio recomendado';
-    final confianza = creada.recomendacion['confianza'];
-    final confianzaTexto = confianza is num ? '${(confianza * 100).round()}%' : '—';
-    return SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Folio: ${creada.folio}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          Text('Recomendación: $servicio'),
-          Text('Confianza del modelo: $confianzaTexto'),
-          if (creada.totalCotizacionMxn != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Cotización estimada: '
-              '\$${creada.totalCotizacionMxn!.toStringAsFixed(2)} MXN',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-          if (creada.recomendacion['corregido'] == true)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Las reglas de viabilidad ajustaron la primera opción del modelo.'),
-            ),
         ],
       ),
     );

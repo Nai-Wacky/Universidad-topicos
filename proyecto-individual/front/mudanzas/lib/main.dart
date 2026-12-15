@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'models/mudanza.dart';
 import 'screens/asistente_screen.dart';
+import 'screens/mudanza_detail_screen.dart';
 import 'screens/mudanzas_screen.dart';
 import 'screens/vehiculos_screen.dart';
 import 'services/mudanza_api.dart';
@@ -65,11 +67,25 @@ class MudanzasShell extends StatefulWidget {
 class _MudanzasShellState extends State<MudanzasShell> {
   int _pagina = 0;
   bool _asistenteAbierto = false;
+  Mudanza? _mudanzaSeleccionada;
 
   static const _titulos = ['Mudanzas', 'Vehículos'];
 
   Widget _contenido() {
-    if (_pagina == 0) return MudanzasScreen(api: widget.api);
+    if (_pagina == 0) {
+      final mudanza = _mudanzaSeleccionada;
+      if (mudanza != null) {
+        return MudanzaDetailScreen(
+          mudanza: mudanza,
+          onBack: () => setState(() => _mudanzaSeleccionada = null),
+        );
+      }
+      return MudanzasScreen(
+        api: widget.api,
+        onOpenDetail: (mudanza) =>
+            setState(() => _mudanzaSeleccionada = mudanza),
+      );
+    }
     if (_pagina == 1) return VehiculosScreen(api: widget.api);
     return Center(
       child: Text(
@@ -88,7 +104,10 @@ class _MudanzasShellState extends State<MudanzasShell> {
       seleccionado: _pagina,
       compacto: compacto,
       onSeleccionar: (indice) {
-        setState(() => _pagina = indice);
+        setState(() {
+          _pagina = indice;
+          _mudanzaSeleccionada = null;
+        });
         cerrar();
       },
     );

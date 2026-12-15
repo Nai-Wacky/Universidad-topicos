@@ -62,7 +62,9 @@ void main() {
     expect(find.byKey(const ValueKey('mudanzas-table')), findsNothing);
   });
 
-  testWidgets('el detalle de mudanza tiene fondo blanco', (tester) async {
+  testWidgets('abre el detalle de mudanza como una vista y permite volver', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -77,13 +79,17 @@ void main() {
     await tester.tap(find.text('MUD-123456'));
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<Dialog>(find.byType(Dialog)).backgroundColor,
-      const Color(0xFFFFFFFF),
-    );
-    expect(find.text('Cotización estimada (MXN)'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Volver a mudanzas'), findsOneWidget);
+    expect(find.text('Servicio recomendado'), findsOneWidget);
+    expect(find.text('Condiciones de la mudanza'), findsOneWidget);
+    expect(find.text('Cotización'), findsOneWidget);
     expect(find.text('\$1234.50 MXN'), findsOneWidget);
-    expect(find.text('\$800.00 MXN'), findsOneWidget);
+    expect(find.text('\$800.00'), findsOneWidget);
+
+    await tester.tap(find.text('Volver a mudanzas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mudanzas activas'), findsOneWidget);
   });
 
   testWidgets('la página de vehículos muestra el catálogo del backend', (
