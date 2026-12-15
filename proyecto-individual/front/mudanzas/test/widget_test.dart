@@ -125,6 +125,7 @@ void main() {
 
     expect(find.text('¿Qué vehículos hay?'), findsOneWidget);
     expect(find.text('Respuesta para: ¿Qué vehículos hay?'), findsOneWidget);
+    expect(find.text('Confianza: 83%'), findsOneWidget);
     expect(api.mensajesAsistente, ['¿Qué vehículos hay?']);
     await tester.tap(find.byKey(const ValueKey('assistant-close-button')));
     await tester.pumpAndSettle();
@@ -299,7 +300,7 @@ class FakeMudanzaApi extends MudanzaApi {
   @override
   Future<Map<String, dynamic>> consultarAsistente(String mensaje) async {
     mensajesAsistente.add(mensaje);
-    return {'respuesta': 'Respuesta para: $mensaje'};
+    return {'respuesta': 'Respuesta para: $mensaje', 'confianza': 0.826};
   }
 }
 

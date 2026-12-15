@@ -17,6 +17,7 @@ void main() {
           jsonEncode({
             'intencion': 'saludo',
             'respuesta': 'Hola, ¿en qué te ayudo?',
+            'confianza': 0.82,
           }),
           200,
           headers: {'content-type': 'application/json'},
@@ -28,6 +29,7 @@ void main() {
 
     expect(response['intencion'], 'saludo');
     expect(response['respuesta'], 'Hola, ¿en qué te ayudo?');
+    expect(response['confianza'], 0.82);
   });
 
   test('lista el catálogo de vehículos y mapea sus capacidades', () async {

@@ -39,10 +39,12 @@ esta excluido de Git: no incluyas la clave en Flutter ni la subas al repositorio
 
 El asistente carga `back/artifacts/modelo_asistente.joblib` una vez por proceso.
 Recibe `{"mensaje":"..."}` (tambien acepta `{"texto":"..."}`) y devuelve al
-menos `intencion` y `respuesta`. Sus intenciones manejadas son saludo,
-rastreo de folio, pregunta sobre servicios, solicitud de cotizacion y fuera de
-dominio. El rastreo confirma solicitudes, recomendaciones y cotizaciones
-guardadas; no hay ubicacion en vivo.
+menos `intencion`, `respuesta` y `confianza`. `confianza` es la probabilidad
+asignada por el modelo a la intencion predicha, como numero entre `0` y `1`;
+es `null` cuando el mensaje esta vacio y no se ejecuta una prediccion. Sus
+intenciones manejadas son saludo, rastreo de folio, pregunta sobre servicios,
+solicitud de cotizacion y fuera de dominio. El rastreo confirma solicitudes,
+recomendaciones y cotizaciones guardadas; no hay ubicacion en vivo.
 
 El `POST` recibe un objeto JSON con estas 16 claves:
 

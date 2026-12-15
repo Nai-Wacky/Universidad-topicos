@@ -115,14 +115,7 @@ def _responder_pregunta_servicio(folio, buscar_mudanza, listar_servicios):
     }
 
 
-def responder(texto, buscar_mudanza=None, listar_servicios=None):
-    texto = texto.strip()
-    if not texto:
-        intencion = "no_se"
-    else:
-        intencion = str(_obtener_modelo().predict([_normalizar_para_modelo(texto)])[0])
-
-    folio = extraer_folio(texto)
+def _generar_respuesta(intencion, folio, buscar_mudanza, listar_servicios):
     if intencion == "saludo":
         return {
             "intencion": intencion,
@@ -169,3 +162,26 @@ def responder(texto, buscar_mudanza=None, listar_servicios=None):
         ),
         "folio": folio,
     }
+
+
+def responder(texto, buscar_mudanza=None, listar_servicios=None):
+    texto = texto.strip()
+    confianza = None
+    if texto:
+        modelo = _obtener_modelo()
+        texto_normalizado = _normalizar_para_modelo(texto)
+        intencion = str(modelo.predict([texto_normalizado])[0])
+        probabilidades = modelo.predict_proba([texto_normalizado])[0]
+        indice_intencion = list(modelo.classes_).index(intencion)
+        confianza = float(probabilidades[indice_intencion])
+    else:
+        intencion = "no_se"
+
+    respuesta = _generar_respuesta(
+        intencion,
+        extraer_folio(texto),
+        buscar_mudanza,
+        listar_servicios,
+    )
+    respuesta["confianza"] = confianza
+    return respuesta

@@ -50,11 +50,20 @@ class _AsistenteScreenState extends State<AsistenteScreen> {
     try {
       final respuesta = await widget.api.consultarAsistente(texto);
       if (!mounted) return;
+      final confianza = respuesta['confianza'];
+      final confianzaModelo =
+          confianza is num &&
+              confianza.isFinite &&
+              confianza >= 0 &&
+              confianza <= 1
+          ? confianza.toDouble()
+          : null;
       setState(() {
         _mensajes.add(
           _MensajeChat(
             texto: respuesta['respuesta'] as String,
             esUsuario: false,
+            confianza: confianzaModelo,
           ),
         );
         _enviando = false;
@@ -202,11 +211,13 @@ class _MensajeChat {
     required this.texto,
     required this.esUsuario,
     this.esError = false,
+    this.confianza,
   });
 
   final String texto;
   final bool esUsuario;
   final bool esError;
+  final double? confianza;
 }
 
 class _BurbujaChat extends StatelessWidget {
@@ -235,16 +246,29 @@ class _BurbujaChat extends StatelessWidget {
               ? null
               : Border.all(color: const Color(0xFFD8E0F2)),
         ),
-        child: Text(
-          mensaje.texto,
-          style: TextStyle(
-            color: mensaje.esError
-                ? const Color(0xFF87362F)
-                : esUsuario
-                ? Colors.white
-                : const Color(0xFF202124),
-            fontSize: 15,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              mensaje.texto,
+              style: TextStyle(
+                color: mensaje.esError
+                    ? const Color(0xFF87362F)
+                    : esUsuario
+                    ? Colors.white
+                    : const Color(0xFF202124),
+                fontSize: 15,
+              ),
+            ),
+            if (!esUsuario && mensaje.confianza != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Confianza: ${(mensaje.confianza! * 100).round()}%',
+                style: const TextStyle(color: Color(0xFF687895), fontSize: 12),
+              ),
+            ],
+          ],
         ),
       ),
     );

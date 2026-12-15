@@ -361,12 +361,37 @@ class AsistenteApiTests(TestCase):
             content_type="application/json",
         )
 
+    @patch("mudanzas_api.asistente._obtener_modelo")
+    def test_saludo_devuelve_confianza_de_la_intencion_predecida(self, obtener_modelo):
+        obtener_modelo.return_value = SimpleNamespace(
+            classes_=(
+                "no_se",
+                "pregunta_servicio",
+                "saludo",
+                "rastreo_folio",
+                "cotizar_mudanza",
+            ),
+            predict=lambda textos: ["saludo"],
+            predict_proba=lambda textos: [[0.04, 0.05, 0.82, 0.03, 0.06]],
+        )
+
+        response = self.post_mensaje("Hola, necesito ayuda")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["confianza"], 0.82)
+
     def test_saludo_devuelve_intencion_y_respuesta(self):
         response = self.post_mensaje("Hola, necesito ayuda")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["intencion"], "saludo")
         self.assertIn("respuesta", response.json())
+
+    def test_mensaje_vacio_indica_que_no_hubo_prediccion(self):
+        response = self.post_mensaje("   ")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["confianza"])
 
     def test_rastreo_consulta_la_solicitud_por_folio(self):
         servicio = Servicio.objects.get(clave="van_2p")
