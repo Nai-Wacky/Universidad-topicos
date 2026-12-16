@@ -50,7 +50,9 @@ sin cifrar. Añade la IP del dispositivo a `DJANGO_ALLOWED_HOSTS` en el backend.
 
 ## Funcionalidad actual
 
-- Menú lateral adaptable con Mudanzas, Vehículos y Asistente.
+- Menú lateral adaptable con Mudanzas y Vehículos, más un botón flotante de
+  Asistente disponible desde ambas secciones. El chat conserva la conversación
+  al cerrarse y volver a abrirse.
 - Lista de mudanzas, búsqueda por folio y detalle.
 - Chat con el asistente virtual para consultar folios, servicios y orientación
   para solicitar una recomendación.
