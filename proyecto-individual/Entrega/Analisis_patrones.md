@@ -1,9 +1,10 @@
 # Análisis de patrones (web y móvil)
 
-Este análisis describe decisiones observables en la implementación del
-recomendador de mudanzas. No se afirma que todas correspondan literalmente a
-patrones GoF: cuando la arquitectura es una aproximación o no existe una capa
-formal, se indica explícitamente.
+Este análisis describe decisiones observables en la implementación de los
+proyectos 1 y 2 del recomendador de mudanzas y el asistente conversacional. No
+se afirma que todas correspondan literalmente a patrones GoF: cuando la
+arquitectura es una aproximación o no existe una capa formal, se indica
+explícitamente.
 
 ## Backend web/API
 
@@ -60,7 +61,9 @@ del backend.
 
 ### 4. Servicio de dominio y separación de responsabilidades
 
-**Módulos:** `recommender.py`, `pricing.py`, `routing.py` y `asistente.py`.
+**Módulos:** `back/mudanzas_api/recommender.py`,
+`back/mudanzas_api/pricing.py`, `back/mudanzas_api/routing.py` y
+`back/mudanzas_api/asistente.py`.
 
 La vista de recomendación recibe y valida el JSON, llama al recomendador,
 resuelve el servicio del catálogo, calcula la cotización y registra el
@@ -73,9 +76,29 @@ Esta separación evita concentrar el algoritmo, las tarifas, la integración
 externa y la persistencia en una vista monolítica. También permite probar
 reglas y cálculos por separado, con dobles del modelo o del proveedor externo.
 
+### 5. Adapter funcional: del clasificador a la respuesta de conversación
+
+**Módulos:** `back/mudanzas_api/asistente.py` (`responder()` y
+`_generar_respuesta()`) y `back/mudanzas_api/views.py` (`asistente()`).
+
+El modelo de texto devuelve una etiqueta (`saludo`, `rastreo_folio`,
+`pregunta_servicio`, `cotizar_mudanza` o `no_se`) y probabilidades. Esa salida
+no es todavía una respuesta útil para la aplicación: `asistente.py` la adapta
+a un contrato de respuesta común con intención, mensaje, confianza y los
+datos opcionales de folio, solicitud, catálogo o acción. Para ello agrega
+información real consultada desde el backend y usa plantillas específicas
+para cada intención. La vista serializa ese resultado como JSON para el
+cliente.
+
+Es un **Adapter funcional**, no una clase GoF independiente con interfaces
+formalizadas. Evita que la API exponga directamente estructuras internas del
+pipeline de scikit-learn o que la UI tenga que conocer sus clases y
+probabilidades. Si cambia el modelo o se amplía una respuesta, la traducción
+queda delimitada en el backend, manteniendo estable el contrato HTTP.
+
 ## Cliente Flutter
 
-### 5. Separación tipo MVC en capas, no MVC estricto
+### 6. Separación tipo MVC en capas, no MVC estricto
 
 **Módulos:** `front/mudanzas/lib/models/`, `lib/services/mudanza_api.dart` y
 `lib/screens/`.
@@ -92,7 +115,7 @@ para cada pantalla. La división evita que cada widget tenga que repetir
 peticiones HTTP, decodificación JSON y tratamiento de errores, y hace posible
 probar la interfaz con una API falsa.
 
-### 6. Composición de UI y estado en el shell
+### 7. Composición de UI y estado en el shell
 
 **Módulos:** `front/mudanzas/lib/main.dart` y los componentes de
 `front/mudanzas/lib/screens/`.
@@ -109,7 +132,15 @@ Es una decisión de composición y manejo de estado con `StatefulWidget` y
 la lógica interna del chat y permite acceder al asistente desde Mudanzas o
 Vehículos sin duplicar la interfaz ni reemplazar la página actual.
 
-### 7. Cliente API único como Service Layer
+En el chat, `AsistenteScreen` (`front/mudanzas/lib/screens/asistente_screen.dart`)
+mantiene la lista de mensajes y los estados de envío. Mientras espera la
+respuesta agrega un indicador de escritura; si la llamada falla, agrega un
+mensaje de error visible y permite continuar conversando. El panel permanece
+montado cuando se oculta, para conservar el estado local al abrirlo de nuevo.
+Esto evita que la navegación principal gestione los mensajes o que un error
+de red se confunda con una respuesta exitosa.
+
+### 8. Cliente API único como Service Layer y adaptación HTTP
 
 **Módulo:** `front/mudanzas/lib/services/mudanza_api.dart`.
 
@@ -122,11 +153,42 @@ Centralizar esta integración evita dispersar URLs y formatos de transporte en
 los widgets, reduce el acoplamiento con Django y permite sustituir la API por
 un doble durante las pruebas.
 
+Para el chat, `consultarAsistente()` adapta la llamada del cliente a
+`POST /api/asistente/`: serializa `{"mensaje": ...}`, decodifica JSON, rechaza
+respuestas HTTP fallidas y valida que `respuesta` sea texto no vacío. La
+pantalla extrae y valida `confianza` antes de mostrarla. Es una responsabilidad
+complementaria al Adapter del backend: aquí se traduce el protocolo HTTP a los
+datos y errores que la UI puede manejar, sin cargar el clasificador en Dart.
+
+## Separación de responsabilidades entre asistente y recomendador
+
+**Backend:** `back/mudanzas_api/asistente.py` clasifica la intención del texto,
+recupera por folio resultados existentes o consulta el catálogo. Carga
+`back/artifacts/modelo_asistente.joblib` una vez por proceso. No elige
+vehículos ni calcula una recomendación nueva.
+
+**Recomendador:** `back/mudanzas_api/recommender.py` recibe las 16
+características estructuradas de la mudanza, usa
+`back/artifacts/modelo_mudanzas.joblib`, aplica límites operativos y devuelve
+servicio, confianza, ranking e indicador de corrección. La cotización se
+calcula separadamente en `pricing.py`, y la operación se persiste mediante los
+modelos Django.
+
+**Cliente/servidor:** `front/mudanzas/lib/screens/asistente_screen.dart`
+presenta mensajes, carga, errores y confianza de intención. El servicio
+`front/mudanzas/lib/services/mudanza_api.dart` envía el texto por HTTP. Ambos
+modelos `.joblib` viven en `back/artifacts/`; Flutter no contiene los modelos
+ni replica su lógica. El navegador recibe únicamente respuestas JSON, no el
+artefacto entrenado.
+
 ## Resumen
 
-El backend combina clasificación probabilística con reglas de negocio y
-persistencia ORM detrás de rutas explícitas. Flutter separa datos,
-comunicación y presentación, y compone un panel persistente de asistente sobre
-la navegación principal. El proyecto no implementa un Strategy GoF
-intercambiable ni un Repository propio; nombrarlos como aproximaciones, en vez
-de atribuir abstracciones ausentes, refleja con mayor fidelidad el código.
+El backend contiene dos modelos con responsabilidades distintas, conecta sus
+rutas HTTP con servicios y respuestas tipadas por contrato y persiste las
+solicitudes del recomendador. El Adapter del asistente transforma una etiqueta
+de intención en una respuesta conversacional que puede incluir datos
+consultados, pero no sustituye la decisión de mudanza. Flutter mantiene el chat
+y estados de red en su UI y se comunica con el servidor mediante un cliente API
+único. El proyecto no implementa un Strategy GoF intercambiable ni un
+Repository propio; nombrarlos como aproximaciones refleja con mayor fidelidad
+el código.
