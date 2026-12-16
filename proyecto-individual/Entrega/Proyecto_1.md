@@ -148,18 +148,13 @@ paquete y se seleccionan ambos puntos en el mapa para obtener la distancia.
 
 ## 4. Capturas: entradas → recomendación → reglas → registro → folio
 
-**Pendiente de completar por el autor:** agregar aquí las capturas propias de
-la ejecución. La secuencia sugerida es:
 
-1. Entradas de la mudanza y paquetes.
-2. Servicio elegido y confianza/ranking del modelo.
-3. Indicador de ajuste por reglas y alternativas.
-4. Registro de la mudanza y cotización.
-5. Folio `MUD-` generado y visible en el detalle o en la lista.
+1. Entradas de la mudanza y paquetes. Capturas/Entrada_1.png y Entrada_2.png
+2. Servicio elegido y confianza/ranking del modelo. Capturas/Resultado_registro.png
+3. Indicador de ajuste por reglas y alternativas. Capturas/Resultado_registro.png
+4. Registro de la mudanza y cotización. Capturas/Resultado_registro.png
+5. Folio `MUD-` generado y visible en el detalle o en la lista. Capturas/Resultado_registro.png
 
-No se incluyen imágenes en este documento para que puedas tomar las capturas
-directamente de tu entorno y verificar que corresponden a la ejecución
-entregada.
 
 ## 5. Caso donde las reglas corrigen al modelo
 
