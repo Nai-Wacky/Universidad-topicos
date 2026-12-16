@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/mudanza.dart';
 
@@ -61,7 +63,7 @@ class MudanzaDetailScreen extends StatelessWidget {
                               : 'Registrada ${_fechaLarga(mudanza.creadaEn!)}',
                           style: const TextStyle(
                             color: _secundario,
-                            fontSize: 12,
+                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -135,7 +137,7 @@ class _Badge extends StatelessWidget {
       text,
       style: const TextStyle(
         color: _azul,
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: FontWeight.w700,
       ),
     ),
@@ -168,12 +170,12 @@ class _DetailCard extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   color: _tinta,
-                  fontSize: 14,
+                  fontSize: 16,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            if (trailing != null) trailing!,
+            ?trailing,
           ],
         ),
         const SizedBox(height: 12),
@@ -192,51 +194,80 @@ class _RutaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final origen = mudanza.entrada['origen'];
     final destino = mudanza.entrada['destino'];
+    final coordenadaOrigen = _latLng(origen);
+    final coordenadaDestino = _latLng(destino);
     return _DetailCard(
       title: 'Ruta',
       trailing: _Badge(text: '${mudanza.distanciaKm.toStringAsFixed(3)} km'),
       child: Column(
         children: [
-          SizedBox(
-            height: 112,
-            child: LayoutBuilder(
-              builder: (context, constraints) => ClipRRect(
+          if (coordenadaOrigen != null && coordenadaDestino != null)
+            SizedBox(
+              height: 190,
+              child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Stack(
+                child: FlutterMap(
+                  options: MapOptions(
+                    initialCameraFit: CameraFit.coordinates(
+                      coordinates: [coordenadaOrigen, coordenadaDestino],
+                      padding: const EdgeInsets.all(40),
+                      maxZoom: 15,
+                    ),
+                  ),
                   children: [
-                    Positioned.fill(
-                      child: CustomPaint(painter: _RutaPainter()),
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.example.mudanzas',
                     ),
-                    const Positioned(
-                      left: 9,
-                      top: 8,
-                      child: _RutaEtiqueta(text: 'Esquema - no a escala'),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: coordenadaOrigen,
+                          width: 42,
+                          height: 48,
+                          child: const _MarcadorRuta(
+                            etiqueta: 'O',
+                            color: Color(0xFF1B8E68),
+                          ),
+                        ),
+                        Marker(
+                          point: coordenadaDestino,
+                          width: 42,
+                          height: 48,
+                          child: const _MarcadorRuta(
+                            etiqueta: 'D',
+                            color: Color(0xFFD45A52),
+                          ),
+                        ),
+                      ],
                     ),
-                    Positioned(
-                      left: constraints.maxWidth / 2 - 9,
-                      top: 22,
-                      child: const _PuntoRuta(letra: 'B', destino: true),
-                    ),
-                    Positioned(
-                      left: constraints.maxWidth / 2 + 14,
-                      top: 20,
-                      child: const _RutaEtiqueta(text: 'Destino'),
-                    ),
-                    Positioned(
-                      left: constraints.maxWidth / 2 - 9,
-                      bottom: 20,
-                      child: const _PuntoRuta(letra: 'A', destino: false),
-                    ),
-                    Positioned(
-                      left: constraints.maxWidth / 2 + 14,
-                      bottom: 20,
-                      child: const _RutaEtiqueta(text: 'Origen'),
+                    ExpandableAttributionLayer(
+                      initialExpansionDuration: Duration.zero,
+                      expandedBuilder: (_) => const Text(
+                        '© OpenStreetMap contributors',
+                        style: TextStyle(color: Colors.black87),
+                      ),
                     ),
                   ],
                 ),
               ),
+            )
+          else
+            Container(
+              height: 120,
+              width: double.infinity,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0F7FC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                'No hay coordenadas disponibles para mostrar el mapa.',
+                style: TextStyle(color: _secundario, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
             ),
-          ),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,14 +295,14 @@ class _RutaCard extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'Hora de inicio',
-                  style: TextStyle(color: _secundario, fontSize: 11),
+                  style: TextStyle(color: _secundario, fontSize: 12),
                 ),
               ),
               Text(
                 _hora(mudanza.entrada['hora_inicio']),
                 style: const TextStyle(
                   color: _tinta,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -283,81 +314,30 @@ class _RutaCard extends StatelessWidget {
   }
 }
 
-class _RutaPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFFF0F7FC),
-    );
-    final grid = Paint()
-      ..color = const Color(0xFFDCEAF4)
-      ..strokeWidth = 0.7;
-    for (double x = 0; x <= size.width; x += 22) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (double y = 0; y <= size.height; y += 22) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final route = Paint()
-      ..color = _azul
-      ..strokeWidth = 1.5;
-    const center = 0.5;
-    final x = size.width * center;
-    for (double y = 39; y < size.height - 30; y += 8) {
-      canvas.drawLine(Offset(x, y), Offset(x, y + 4), route);
-    }
-  }
+class _MarcadorRuta extends StatelessWidget {
+  const _MarcadorRuta({required this.etiqueta, required this.color});
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _PuntoRuta extends StatelessWidget {
-  const _PuntoRuta({required this.letra, required this.destino});
-
-  final String letra;
-  final bool destino;
-
+  final String etiqueta;
+  final Color color;
   @override
   Widget build(BuildContext context) => Container(
-    width: 18,
-    height: 18,
+    width: 34,
+    height: 34,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: destino ? _azul : Colors.white,
+      color: color,
       shape: BoxShape.circle,
-      border: Border.all(color: _azul, width: 1.2),
+      border: Border.all(color: Colors.white, width: 2),
+      boxShadow: const [
+        BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
+      ],
     ),
     child: Text(
-      letra,
-      style: TextStyle(
-        color: destino ? Colors.white : _azul,
-        fontSize: 9,
-        fontWeight: FontWeight.w800,
-      ),
-    ),
-  );
-}
-
-class _RutaEtiqueta extends StatelessWidget {
-  const _RutaEtiqueta({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.94),
-      borderRadius: BorderRadius.circular(5),
-    ),
-    child: Text(
-      text,
+      etiqueta,
       style: const TextStyle(
-        color: _tinta,
-        fontSize: 9,
-        fontWeight: FontWeight.w600,
+        color: Colors.white,
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
       ),
     ),
   );
@@ -382,17 +362,17 @@ class _RutaPuntoTexto extends StatelessWidget {
         titulo,
         style: const TextStyle(
           color: _tinta,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
       ),
       const SizedBox(height: 3),
       Text(
         coordenada,
-        style: const TextStyle(color: _secundario, fontSize: 10),
+        style: const TextStyle(color: _secundario, fontSize: 12),
       ),
       const SizedBox(height: 2),
-      Text(detalle, style: const TextStyle(color: _secundario, fontSize: 10)),
+      Text(detalle, style: const TextStyle(color: _secundario, fontSize: 12)),
     ],
   );
 }
@@ -451,13 +431,16 @@ class _DatoGrid extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(etiqueta, style: const TextStyle(color: _secundario, fontSize: 9)),
+        Text(
+          etiqueta,
+          style: const TextStyle(color: _secundario, fontSize: 11),
+        ),
         const SizedBox(height: 3),
         Text(
           valor,
           style: const TextStyle(
             color: _tinta,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -492,7 +475,7 @@ class _PaquetesCard extends StatelessWidget {
             '${pesados.toStringAsFixed(0)} objetos pesados',
             style: const TextStyle(
               color: _secundario,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -501,7 +484,7 @@ class _PaquetesCard extends StatelessWidget {
               padding: EdgeInsets.only(top: 12),
               child: Text(
                 'No hay información de paquetes.',
-                style: TextStyle(color: _secundario, fontSize: 11),
+                style: TextStyle(color: _secundario, fontSize: 12),
               ),
             )
           else ...[
@@ -578,7 +561,7 @@ class _TablaPaquetes extends StatelessWidget {
                 value,
                 style: TextStyle(
                   color: encabezado ? _secundario : _tinta,
-                  fontSize: 9,
+                  fontSize: 11,
                   fontWeight: encabezado ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
@@ -611,7 +594,7 @@ class _PaqueteCompacto extends StatelessWidget {
           style: const TextStyle(
             color: _tinta,
             fontWeight: FontWeight.w700,
-            fontSize: 10,
+            fontSize: 12,
           ),
         ),
         const SizedBox(height: 3),
@@ -621,7 +604,7 @@ class _PaqueteCompacto extends StatelessWidget {
           '${_numero(paquete['alto_cm']).toStringAsFixed(0)} × '
           '${_numero(paquete['ancho_cm']).toStringAsFixed(0)} cm  ·  '
           '${_numero(paquete['volumen_m3']).toStringAsFixed(1)} m³',
-          style: const TextStyle(color: _secundario, fontSize: 9),
+          style: const TextStyle(color: _secundario, fontSize: 11),
         ),
       ],
     ),
@@ -674,7 +657,7 @@ class _RecomendacionCard extends StatelessWidget {
                             _nombreServicio(clave),
                         style: const TextStyle(
                           color: _tinta,
-                          fontSize: 12,
+                          fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -686,7 +669,7 @@ class _RecomendacionCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     descripcion,
-                    style: const TextStyle(color: _secundario, fontSize: 10),
+                    style: const TextStyle(color: _secundario, fontSize: 12),
                   ),
                 ],
                 const Divider(height: 18, color: _borde),
@@ -718,14 +701,14 @@ class _RecomendacionCard extends StatelessWidget {
                     'Otras opciones',
                     style: TextStyle(
                       color: _tinta,
-                      fontSize: 10,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 Text(
                   'Confianza',
-                  style: TextStyle(color: _secundario, fontSize: 9),
+                  style: TextStyle(color: _secundario, fontSize: 11),
                 ),
               ],
             ),
@@ -738,7 +721,7 @@ class _RecomendacionCard extends StatelessWidget {
               recomendacion['corregido'] == true
                   ? 'Recomendación ajustada por reglas de viabilidad'
                   : 'Recomendación sin corrección',
-              style: const TextStyle(color: _secundario, fontSize: 9),
+              style: const TextStyle(color: _secundario, fontSize: 11),
             ),
           ],
         ],
@@ -758,13 +741,16 @@ class _Capacidad extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(etiqueta, style: const TextStyle(color: _secundario, fontSize: 8)),
+        Text(
+          etiqueta,
+          style: const TextStyle(color: _secundario, fontSize: 11),
+        ),
         const SizedBox(height: 3),
         Text(
           valor,
           style: const TextStyle(
             color: _tinta,
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -794,14 +780,14 @@ class _OpcionRanking extends StatelessWidget {
           Expanded(
             child: Text(
               _nombreServicio(opcion['servicio']?.toString() ?? ''),
-              style: const TextStyle(color: _tinta, fontSize: 9),
+              style: const TextStyle(color: _tinta, fontSize: 11),
             ),
           ),
           Text(
             confianza is num ? '${(confianza * 100).toStringAsFixed(1)}%' : '—',
             style: const TextStyle(
               color: _secundario,
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -836,7 +822,7 @@ class _CotizacionCard extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
                 'Cotización no disponible para esta solicitud.',
-                style: TextStyle(color: _secundario, fontSize: 10),
+                style: TextStyle(color: _secundario, fontSize: 12),
               ),
             )
           else ...[
@@ -860,7 +846,7 @@ class _CotizacionCard extends StatelessWidget {
                       'Total cotizado',
                       style: TextStyle(
                         color: _tinta,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -907,7 +893,7 @@ class _FilaCotizacion extends StatelessWidget {
             concepto,
             style: TextStyle(
               color: encabezado ? _tinta : _secundario,
-              fontSize: 9,
+              fontSize: 11,
               fontWeight: encabezado ? FontWeight.w700 : FontWeight.w400,
             ),
           ),
@@ -917,7 +903,7 @@ class _FilaCotizacion extends StatelessWidget {
           importe,
           style: TextStyle(
             color: encabezado ? _tinta : _tinta,
-            fontSize: 9,
+            fontSize: 11,
             fontWeight: encabezado ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
@@ -983,10 +969,27 @@ String _monto(dynamic valor) =>
     valor is num ? '\$${valor.toStringAsFixed(2)}' : '—';
 
 String _coordenada(dynamic valor) {
-  if (valor is! Map) return 'Coordenadas no disponibles';
-  final lat = _numero(valor['lat']);
-  final lng = _numero(valor['lng']);
-  return '${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}';
+  final coordenada = _latLng(valor);
+  if (coordenada == null) return 'Coordenadas no disponibles';
+  return '${coordenada.latitude.toStringAsFixed(6)}, '
+      '${coordenada.longitude.toStringAsFixed(6)}';
+}
+
+LatLng? _latLng(dynamic valor) {
+  if (valor is! Map) return null;
+  final lat = double.tryParse(valor['lat']?.toString() ?? '');
+  final lng = double.tryParse(valor['lng']?.toString() ?? '');
+  if (lat == null ||
+      lng == null ||
+      !lat.isFinite ||
+      !lng.isFinite ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180) {
+    return null;
+  }
+  return LatLng(lat, lng);
 }
 
 String _direccion(Map<String, dynamic> entrada, String extremo) {
