@@ -295,7 +295,7 @@ class _FilaTabla extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: encabezado ? const Color(0xFF6D7896) : const Color(0xFF293452),
-                    fontSize: encabezado ? 11 : 12,
+                    fontSize: encabezado ? 13 : 14,
                     fontWeight: encabezado || (primeraEnNegrita && index == 0)
                         ? FontWeight.w700
                         : FontWeight.w400,
